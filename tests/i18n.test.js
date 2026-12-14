@@ -19,20 +19,13 @@ async function open(context, query = '') {
   return page;
 }
 
-test('Japanese browser: default is 漢字かな混じり; ?lang= selects ひらがな and English', async () => {
+test('Japanese browser: default is Japanese (漢字かな混じり); ?lang=en selects English', async () => {
   const context = await env.browser.newContext();
   const page = await open(context);
   assert.equal(await page.locator('h1').textContent(), '棒人間ポーズメーカー');
   assert.equal(await page.locator('#lang').inputValue(), 'ja');
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'ja');
   await context.close();
-
-  const context2 = await env.browser.newContext();
-  const ja = await open(context2, '?lang=ja-hira');
-  assert.equal(await ja.locator('h1').textContent(), 'ぼうにんげんポーズメーカー');
-  assert.equal(await ja.locator('#save').textContent(), 'pose1.png でほぞん');
-  assert.equal(await ja.locator('#lang').inputValue(), 'ja-hira');
-  await context2.close();
 
   const context3 = await env.browser.newContext();
   const en = await open(context3, '?lang=en');
@@ -41,6 +34,36 @@ test('Japanese browser: default is 漢字かな混じり; ?lang= selects ひら�
   assert.equal(await en.evaluate(() => document.documentElement.lang), 'en');
   assert.equal(await en.evaluate(() => document.title), 'Stick Figure Pose Maker');
   await context3.close();
+});
+
+// The ひらがな-only display was withdrawn: it is not offered, and old links or
+// old saved choices that ask for it get the normal Japanese display.
+test('ひらがな display is not offered; old ja-hira links and saved choices show Japanese', async () => {
+  const context = await env.browser.newContext();
+  const page = await open(context);
+  assert.deepEqual(await page.locator('#lang option').evaluateAll((os) => os.map((o) => o.value)), ['ja', 'en']);
+
+  const old = await open(context, '?lang=ja-hira');
+  assert.equal(await old.locator('h1').textContent(), '棒人間ポーズメーカー');
+  assert.equal(await old.locator('#save').textContent(), 'pose1.png で保存');
+  assert.equal(await old.locator('#lang').inputValue(), 'ja');
+  await context.close();
+
+  const context2 = await env.browser.newContext({ locale: 'en-US' });
+  await context2.addInitScript(() => localStorage.setItem('stick-figure-draw:lang', 'ja-hira'));
+  const saved = await open(context2);
+  assert.equal(await saved.locator('h1').textContent(), '棒人間ポーズメーカー');
+  await context2.close();
+});
+
+test('the page before scripts run has no ひらがな-only text', async () => {
+  const context = await env.browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(env.child + '/index.html');
+  assert.equal(await page.title(), '棒人間ポーズメーカー');
+  assert.equal(await page.locator('h1').textContent(), '棒人間ポーズメーカー');
+  assert.equal(await page.locator('#save').textContent(), 'pose1.png で保存');
+  await context.close();
 });
 
 test('without a saved choice or ?lang=, the browser language decides', async () => {
@@ -74,13 +97,13 @@ test('switching in the page changes all text, and the choice is kept after reloa
   assert.equal(await page.locator('#presets button', { hasText: 'Hands up' }).count(), 1);
   assert.equal(await page.locator('#canvas').getAttribute('aria-label'), 'Canvas for editing the stick figure pose');
 
-  await page.locator('#lang').selectOption('ja-hira');
-  assert.equal(await page.locator('h1').textContent(), 'ぼうにんげんポーズメーカー');
-  assert.equal(await page.locator('#presets button', { hasText: 'ばんざい' }).count(), 1);
-
   await page.reload();
-  assert.equal(await page.locator('#lang').inputValue(), 'ja-hira');
-  assert.equal(await page.locator('h1').textContent(), 'ぼうにんげんポーズメーカー');
+  assert.equal(await page.locator('#lang').inputValue(), 'en');
+  assert.equal(await page.locator('h1').textContent(), 'Stick Figure Pose Maker');
+
+  await page.locator('#lang').selectOption('ja');
+  assert.equal(await page.locator('h1').textContent(), '棒人間ポーズメーカー');
+  assert.equal(await page.locator('#presets button', { hasText: '万歳' }).count(), 1);
 
   // An explicit ?lang= still wins over the saved choice.
   const forced = await open(context, '?lang=en');
@@ -105,7 +128,7 @@ test('setup warnings are shown in the current language', async () => {
   const context = await env.browser.newContext();
   const page = await open(context, '?ws=bad%20id&lang=en');
   assert.match(await page.locator('#message').textContent(), /ws value is invalid/);
-  await page.locator('#lang').selectOption('ja-hira');
-  assert.match(await page.locator('#message').textContent(), /ws のしていがただしくない/);
+  await page.locator('#lang').selectOption('ja');
+  assert.match(await page.locator('#message').textContent(), /ws の指定が正しくない/);
   await context.close();
 });

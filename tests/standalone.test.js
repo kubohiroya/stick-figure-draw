@@ -18,8 +18,8 @@ async function open(context, init) {
   if (init) await page.addInitScript(init);
   const messages = [];
   page.on('console', (m) => messages.push(m.text()));
-  // The Japanese strings below are the ひらがな ones, so pin that language.
-  await page.goto(env.child + '/index.html?lang=ja-hira');
+  // The strings below are the Japanese ones, so pin that language.
+  await page.goto(env.child + '/index.html?lang=ja');
   await page.locator('#canvas').waitFor();
   return { page, frame: page.mainFrame(), messages };
 }
@@ -28,10 +28,10 @@ const state = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sti
 test('layout: header, 4 pose tabs, no confirm button', async () => {
   const context = await env.browser.newContext();
   const { page } = await open(context);
-  assert.equal(await page.locator('h1').textContent(), 'ぼうにんげんポーズメーカー');
+  assert.equal(await page.locator('h1').textContent(), '棒人間ポーズメーカー');
   assert.equal(await page.locator('#tabs button').count(), 4);
   assert.equal(await page.locator('#confirm').isVisible(), false);
-  assert.equal(await page.locator('#save').textContent(), 'pose1.png でほぞん');
+  assert.equal(await page.locator('#save').textContent(), 'pose1.png で保存');
   assert.equal(await page.evaluate(() => document.body.classList.contains('embed')), false);
   await context.close();
 });
@@ -46,7 +46,7 @@ test('drag, undo (button and Ctrl+Z), mirror, tabs, and persistence after reload
   await page.locator('#undo').click();
   assert.deepEqual((await state(page)).poses[0].armR, [165, 0]);
   await page.locator('#undo').click();
-  assert.equal(await page.locator('#message').textContent(), 'これいじょうもどせません。');
+  assert.equal(await page.locator('#message').textContent(), 'これ以上戻せません。');
 
   await dragJoint(page, frame, 'hip', -100, 0);
   const moved = (await state(page)).poses[0].x;
@@ -60,8 +60,8 @@ test('drag, undo (button and Ctrl+Z), mirror, tabs, and persistence after reload
   assert.ok(Math.abs((await state(page)).poses[0].x - (720 - x)) < 1e-9);
 
   await page.locator('#tabs button').nth(2).click();
-  assert.equal(await page.locator('#save').textContent(), 'pose3.png でほぞん');
-  await page.locator('#presets button', { hasText: 'ばんざい' }).click();
+  assert.equal(await page.locator('#save').textContent(), 'pose3.png で保存');
+  await page.locator('#presets button', { hasText: '万歳' }).click();
   const saved = await state(page);
   assert.equal(saved.current, 2);
   assert.equal(saved.poses.length, 4);
@@ -70,7 +70,7 @@ test('drag, undo (button and Ctrl+Z), mirror, tabs, and persistence after reload
   await page.reload();
   assert.deepEqual(await state(page), saved);
   assert.equal(await page.locator('#tabs button').nth(2).getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('#save').textContent(), 'pose3.png でほぞん');
+  assert.equal(await page.locator('#save').textContent(), 'pose3.png で保存');
   await context.close();
 });
 
@@ -110,7 +110,7 @@ test('copy failure shows an alternative (image to copy manually / save)', async 
   await page.locator('#copy').click();
   await page.locator('#copy-fallback').waitFor();
   assert.match(await page.locator('#message').textContent(), /コピーできませんでした/);
-  assert.match(await page.locator('#copy-fallback').textContent(), /みぎクリック/);
+  assert.match(await page.locator('#copy-fallback').textContent(), /右クリック/);
   const size = await page.locator('#copy-fallback-img').evaluate(async (img) => {
     await img.decode();
     return [img.naturalWidth, img.naturalHeight];
