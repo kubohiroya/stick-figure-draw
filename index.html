@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ぼうにんげんポーズメーカー</title>
+    <title>棒人間ポーズメーカー</title>
     <style>
       :root {
         --bg: #f4f1ea;
@@ -240,19 +240,18 @@
   </head>
   <body>
     <header>
-      <h1 data-i18n="appTitle">ぼうにんげんポーズメーカー</h1>
-      <p data-i18n="intro">いろのついたまるをドラッグして、ポーズをつくりましょう。</p>
+      <h1 data-i18n="appTitle">棒人間ポーズメーカー</h1>
+      <p data-i18n="intro">色のついた丸をドラッグして、ポーズを作りましょう。</p>
     </header>
     <main>
       <div class="stage">
-        <canvas id="canvas" width="720" height="720" data-i18n-aria="canvasLabel" aria-label="ぼうにんげんのポーズをへんしゅうするキャンバス"></canvas>
+        <canvas id="canvas" width="720" height="720" data-i18n-aria="canvasLabel" aria-label="棒人間のポーズを編集するキャンバス"></canvas>
       </div>
       <aside>
         <section>
-          <h2 data-i18n="sectionLang">ことば</h2>
-          <select id="lang" data-i18n-aria="langSelectLabel" aria-label="ことばをえらぶ">
-            <option value="ja-hira">ひらがな</option>
-            <option value="ja">漢字かな混じり</option>
+          <h2 data-i18n="sectionLang">言語</h2>
+          <select id="lang" data-i18n-aria="langSelectLabel" aria-label="言語を選ぶ">
+            <option value="ja">日本語</option>
             <option value="en">English</option>
           </select>
         </section>
@@ -261,36 +260,36 @@
           <div class="tabs" id="tabs"></div>
         </section>
         <section class="save-row">
-          <button type="button" class="primary" id="confirm" data-i18n="confirm" hidden>このポーズでけってい</button>
-          <button type="button" class="primary" id="save">pose1.png でほぞん</button>
-          <button type="button" id="copy" data-i18n="copy">がぞうをコピー（はりつけよう）</button>
+          <button type="button" class="primary" id="confirm" data-i18n="confirm" hidden>このポーズで決定</button>
+          <button type="button" class="primary" id="save">pose1.png で保存</button>
+          <button type="button" id="copy" data-i18n="copy">画像をコピー（貼り付け用）</button>
           <p id="message" role="status" aria-live="polite"></p>
           <div id="copy-fallback" hidden>
             <p data-i18n="copyFallbackText">
-              したのがぞうをみぎクリック（スマホ・タブレットはながおし）して「がぞうをコピー」をえらぶか、ほぞんボタンでほぞんしたがぞうをつかってください。
+              下の画像を右クリック（スマホ・タブレットは長押し）して「画像をコピー」を選ぶか、保存ボタンで保存した画像を使ってください。
             </p>
-            <img id="copy-fallback-img" data-i18n-alt="copyFallbackAlt" alt="コピーようのポーズがぞう" />
+            <img id="copy-fallback-img" data-i18n-alt="copyFallbackAlt" alt="コピー用のポーズ画像" />
           </div>
         </section>
         <section>
-          <h2 data-i18n="sectionPresets">おてほん</h2>
+          <h2 data-i18n="sectionPresets">お手本</h2>
           <div class="grid2" id="presets"></div>
         </section>
         <section>
-          <h2 data-i18n="sectionFix">なおす</h2>
+          <h2 data-i18n="sectionFix">直す</h2>
           <div class="grid2">
-            <button type="button" id="undo" data-i18n="undo">ひとつもどす</button>
-            <button type="button" id="mirror" data-i18n="mirror">さゆうはんてん</button>
-            <button type="button" id="reset" data-i18n="reset">はじめから</button>
+            <button type="button" id="undo" data-i18n="undo">一つ戻す</button>
+            <button type="button" id="mirror" data-i18n="mirror">左右反転</button>
+            <button type="button" id="reset" data-i18n="reset">最初から</button>
           </div>
         </section>
         <section>
-          <h2 data-i18n="sectionHow">うごかしかた</h2>
+          <h2 data-i18n="sectionHow">動かし方</h2>
           <ul class="legend">
-            <li><span class="dot" style="background: #8e44ad"></span><span data-i18n="legendHip">こし：からだぜんたいをうごかす</span></li>
-            <li><span class="dot" style="background: #f1c40f"></span><span data-i18n="legendHead">あたま・くび：じょうはんしんをかたむける</span></li>
-            <li><span class="dot" style="background: #e67e22"></span><span data-i18n="elbow">ひじ</span>　<span class="dot" style="background: #e74c3c"></span><span data-i18n="hand">て</span></li>
-            <li><span class="dot" style="background: #27ae60"></span><span data-i18n="knee">ひざ</span>　<span class="dot" style="background: #2980b9"></span><span data-i18n="foot">あし</span></li>
+            <li><span class="dot" style="background: #8e44ad"></span><span data-i18n="legendHip">腰：体全体を動かす</span></li>
+            <li><span class="dot" style="background: #f1c40f"></span><span data-i18n="legendHead">頭・首：上半身を傾ける</span></li>
+            <li><span class="dot" style="background: #e67e22"></span><span data-i18n="elbow">肘</span>　<span class="dot" style="background: #e74c3c"></span><span data-i18n="hand">手</span></li>
+            <li><span class="dot" style="background: #27ae60"></span><span data-i18n="knee">膝</span>　<span class="dot" style="background: #2980b9"></span><span data-i18n="foot">足</span></li>
           </ul>
         </section>
       </aside>
@@ -340,10 +339,15 @@
       const HEAD_RADIUS = 48;
 
       // ---------- language (i18n) ----------
-      // 'ja-hira': ひらがな表示 / 'ja': 漢字かな混じり / 'en': English
+      // 'ja': 日本語（漢字かな混じり） / 'en': English / 'ja-hira': ひらがな表示
       // Choice order: ?lang= query, then the last choice saved in this browser,
       // then the browser's language (Japanese -> 'ja', otherwise 'en').
-      const LOCALES = ['ja-hira', 'ja', 'en'];
+      // 'ja-hira' is used only when a link asks for it with ?lang=ja-hira: it is not
+      // a default, not in the select unless the link asked for it, and never saved.
+      // (A 'ja-hira' saved by an older version is shown as 'ja'.)
+      const LOCALES = ['ja', 'en'];
+      const LINK_ONLY_LOCALES = ['ja-hira'];
+      const LEGACY_SAVED = { 'ja-hira': 'ja' };
       const LOCALE_KEY = 'stick-figure-draw:lang';
       function browserLocale() {
         const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
@@ -356,10 +360,11 @@
       }
       function resolveLocale() {
         const fromQuery = params.get('lang');
-        if (LOCALES.includes(fromQuery)) return fromQuery;
+        if (LOCALES.includes(fromQuery) || LINK_ONLY_LOCALES.includes(fromQuery)) return fromQuery;
         try {
           const saved = localStorage.getItem(LOCALE_KEY);
           if (LOCALES.includes(saved)) return saved;
+          if (LEGACY_SAVED[saved]) return LEGACY_SAVED[saved];
         } catch (e) {
           /* storage may be unavailable */
         }
@@ -427,7 +432,7 @@
           sectionFix: '直す',
           undo: '一つ戻す',
           mirror: '左右反転',
-          reset: 'はじめから',
+          reset: '最初から',
           sectionHow: '動かし方',
           legendHip: '腰：体全体を動かす',
           legendHead: '頭・首：上半身を傾ける',
@@ -889,6 +894,8 @@
 
       // ---------- language switch ----------
       const langSelect = document.getElementById('lang');
+      // The ひらがな choice appears only on pages opened with ?lang=ja-hira.
+      if (locale === 'ja-hira') langSelect.prepend(new Option('ひらがな', 'ja-hira'));
       // Every piece of text is set from I18N here, so switching only needs this and refresh().
       function applyLocale() {
         document.documentElement.lang = locale === 'en' ? 'en' : 'ja';
@@ -911,12 +918,16 @@
         langSelect.value = locale;
       }
       langSelect.addEventListener('change', () => {
-        if (!LOCALES.includes(langSelect.value)) return;
-        locale = langSelect.value;
-        try {
-          localStorage.setItem(LOCALE_KEY, locale);
-        } catch (e) {
-          /* storage may be unavailable: the choice then lasts for this page only */
+        const value = langSelect.value;
+        if (!LOCALES.includes(value) && !LINK_ONLY_LOCALES.includes(value)) return;
+        locale = value;
+        // A link-only language lasts for this page only.
+        if (LOCALES.includes(value)) {
+          try {
+            localStorage.setItem(LOCALE_KEY, value);
+          } catch (e) {
+            /* storage may be unavailable: the choice then lasts for this page only */
+          }
         }
         applyLocale();
         refresh();
