@@ -177,6 +177,32 @@
         font-size: 0.95rem;
         margin: 0;
       }
+      [hidden] {
+        display: none !important;
+      }
+      #copy-fallback {
+        font-size: 0.9rem;
+      }
+      #copy-fallback p {
+        margin: 0 0 6px;
+      }
+      #copy-fallback img {
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: #fff;
+      }
+      /* embed=1: shown inside an iframe of another page. */
+      body.embed header {
+        display: none;
+      }
+      body.embed main {
+        padding-top: 8px;
+      }
+      body.embed canvas {
+        max-height: calc(100vh - 24px);
+      }
       @media (max-width: 760px) {
         main {
           flex-direction: column;
@@ -188,7 +214,8 @@
           width: auto;
           overflow: visible;
         }
-        canvas {
+        canvas,
+        body.embed canvas {
           max-height: none;
           width: 100%;
           height: auto;
@@ -206,14 +233,21 @@
         <canvas id="canvas" width="720" height="720" aria-label="棒人間のポーズを編集するキャンバス"></canvas>
       </div>
       <aside>
-        <section>
+        <section id="tabs-section">
           <h2>どのポーズ？</h2>
           <div class="tabs" id="tabs"></div>
         </section>
         <section class="save-row">
+          <button type="button" class="primary" id="confirm" hidden>このポーズでけってい</button>
           <button type="button" class="primary" id="save">pose1.png でほぞん</button>
           <button type="button" id="copy">画像をコピー（はりつけ用）</button>
           <p id="message" role="status" aria-live="polite"></p>
+          <div id="copy-fallback" hidden>
+            <p>
+              下の画像を右クリック（スマホ・タブレットは長おし）して「画像をコピー」をえらぶか、ほぞんボタンでほぞんした画像を使ってください。
+            </p>
+            <img id="copy-fallback-img" alt="コピー用のポーズ画像" />
+          </div>
         </section>
         <section>
           <h2>おてほん</h2>
@@ -242,8 +276,43 @@
       'use strict';
 
       const SIZE = 720;
+      // The saved state always keeps 4 poses; `slots` only limits how many are shown.
       const POSE_COUNT = 4;
-      const STORAGE_KEY = 'stickman-pose-maker-v1';
+
+      // ---------- query parameters (no query = standalone app, unchanged) ----------
+      const params = new URLSearchParams(location.search);
+      const EMBED = params.get('embed') === '1';
+      const SLOTS = (() => {
+        const raw = params.get('slots');
+        if (!/^[1-4]$/.test(raw || '')) return POSE_COUNT;
+        return Number(raw);
+      })();
+      const WS = params.get('ws');
+      const WS_VALID = WS === null || /^[A-Za-z0-9_.-]{1,64}$/.test(WS);
+      // Standalone without ws keeps the original key, so its data stays where it was.
+      // Embedded without ws uses its own key, so a parent can never overwrite standalone data.
+      // An invalid ws is not persisted at all, so it can never overwrite other data.
+      const STORAGE_KEY =
+        WS === null
+          ? EMBED
+            ? 'stick-figure-draw:default:state'
+            : 'stickman-pose-maker-v1'
+          : WS_VALID
+            ? 'stick-figure-draw:' + WS + ':state'
+            : null;
+      function parseParentOrigin() {
+        const raw = params.get('parentOrigin');
+        if (raw === null) return location.origin === 'null' ? null : location.origin;
+        try {
+          const u = new URL(raw);
+          const ok = (u.protocol === 'https:' || u.protocol === 'http:') && (u.origin === raw || u.origin + '/' === raw);
+          return ok ? u.origin : null;
+        } catch (e) {
+          return null; // '*' and other non-URLs are rejected
+        }
+      }
+      const PARENT_ORIGIN = EMBED ? parseParentOrigin() : null;
+      const CAN_MESSAGE = EMBED && window.parent !== window && PARENT_ORIGIN !== null;
       const LINE_WIDTH = 10;
       const HEAD_RADIUS = 48;
 
@@ -360,9 +429,9 @@
       // ---------- state ----------
       function loadState() {
         try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          const saved = STORAGE_KEY && JSON.parse(localStorage.getItem(STORAGE_KEY));
           if (saved && Array.isArray(saved.poses) && saved.poses.length === POSE_COUNT) {
-            return { current: Math.min(Math.max(saved.current | 0, 0), POSE_COUNT - 1), poses: saved.poses };
+            return { current: Math.min(Math.max(saved.current | 0, 0), SLOTS - 1), poses: saved.poses };
           }
         } catch (e) {
           /* ignore broken storage */
@@ -373,6 +442,7 @@
       const history = Array.from({ length: POSE_COUNT }, () => []);
       const pose = () => state.poses[state.current];
       function persist() {
+        if (!STORAGE_KEY) return;
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {
@@ -398,7 +468,7 @@
 
       const tabsEl = document.getElementById('tabs');
       const thumbs = [];
-      for (let i = 0; i < POSE_COUNT; i++) {
+      for (let i = 0; i < SLOTS; i++) {
         const b = document.createElement('button');
         b.type = 'button';
         const img = document.createElement('img');
@@ -424,15 +494,28 @@
       const fileName = () => 'pose' + (state.current + 1) + '.png';
       const saveBtn = document.getElementById('save');
       const message = document.getElementById('message');
+      // Setup warnings stay visible: an empty say() shows them again instead of clearing them.
+      const warnings = [];
       function say(text) {
-        message.textContent = text;
+        message.textContent = text || warnings.join(' ');
+      }
+
+      const copyFallback = document.getElementById('copy-fallback');
+      const copyFallbackImg = document.getElementById('copy-fallback-img');
+      let copyFallbackUrl = null;
+      function hideCopyFallback() {
+        copyFallback.hidden = true;
+        copyFallbackImg.removeAttribute('src');
+        if (copyFallbackUrl) URL.revokeObjectURL(copyFallbackUrl);
+        copyFallbackUrl = null;
       }
 
       function refresh() {
         thumbs.forEach((t, i) => t.button.setAttribute('aria-pressed', String(i === state.current)));
         saveBtn.textContent = fileName() + ' でほぞん';
         say('');
-        for (let i = 0; i < POSE_COUNT; i++) updateThumb(i);
+        hideCopyFallback();
+        for (let i = 0; i < SLOTS; i++) updateThumb(i);
         render();
       }
 
@@ -487,6 +570,7 @@
         if (!name) return;
         e.preventDefault();
         canvas.setPointerCapture(e.pointerId);
+        hideCopyFallback();
         remember();
         const hip = solve(pose()).hip;
         dragging = { name, id: e.pointerId, offset: { x: pt.x - hip.x, y: pt.y - hip.y } };
@@ -572,13 +656,16 @@
       });
 
       // The exported image has the figure only (no colored handles).
-      function exportCanvas() {
+      function exportCanvas(p = pose()) {
         const out = document.createElement('canvas');
         out.width = out.height = SIZE;
-        drawFigure(out.getContext('2d'), pose(), 1);
+        drawFigure(out.getContext('2d'), p, 1);
         return out;
       }
-      const toBlob = (c) => new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+      const toBlob = (c) =>
+        new Promise((resolve, reject) =>
+          c.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG encode failed'))), 'image/png'),
+        );
 
       saveBtn.addEventListener('click', async () => {
         const blob = await toBlob(exportCanvas());
@@ -594,12 +681,23 @@
       });
 
       document.getElementById('copy').addEventListener('click', async () => {
+        hideCopyFallback();
+        let blob = null;
         try {
-          const blob = await toBlob(exportCanvas());
+          blob = await toBlob(exportCanvas());
+          // Clipboard needs a secure context (HTTPS) and, inside an iframe, allow="clipboard-write".
+          if (!window.isSecureContext || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
+            throw new Error('clipboard unavailable');
+          }
           await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
           say('コピーしました。はりつけたい所で Ctrl＋V をおしてください。');
         } catch (e) {
-          say('このブラウザではコピーできません。ほぞんボタンを使ってください。');
+          say('この画面ではコピーできませんでした。');
+          if (blob) {
+            copyFallbackUrl = URL.createObjectURL(blob);
+            copyFallbackImg.src = copyFallbackUrl;
+            copyFallback.hidden = false;
+          }
         }
       });
 
@@ -610,7 +708,146 @@
         }
       });
 
+      // ---------- embed mode: postMessage contract v1 (see README) ----------
+      const PROTOCOL = 'stick-figure-draw';
+      const PROTOCOL_VERSION = 1;
+      const CAPABILITIES = ['export', 'get-state', 'set-state', 'reset', 'confirm'];
+      const confirmBtn = document.getElementById('confirm');
+
+      function post(type, payload, requestId) {
+        if (!CAN_MESSAGE) return;
+        const msg = { protocol: PROTOCOL, version: PROTOCOL_VERSION, type };
+        if (requestId !== undefined) msg.requestId = requestId;
+        if (payload !== undefined) msg.payload = payload;
+        window.parent.postMessage(msg, PARENT_ORIGIN); // explicit targetOrigin, never '*'
+      }
+
+      const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e6;
+      const isPair = (v) => Array.isArray(v) && v.length === 2 && isNum(v[0]) && isNum(v[1]);
+      // Returns a clean copy of a pose, or null when the input is not a valid pose.
+      function sanitizePose(p) {
+        if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+        if (![p.x, p.y, p.spine, p.head].every(isNum)) return null;
+        if (p.x < 0 || p.x > SIZE || p.y < 0 || p.y > SIZE) return null;
+        if (![p.armL, p.armR, p.legL, p.legR].every(isPair)) return null;
+        return {
+          x: p.x,
+          y: p.y,
+          spine: p.spine,
+          head: p.head,
+          armL: [p.armL[0], p.armL[1]],
+          armR: [p.armR[0], p.armR[1]],
+          legL: [p.legL[0], p.legL[1]],
+          legR: [p.legR[0], p.legR[1]],
+        };
+      }
+      // Slots are 1-based in messages (slot 1 = ポーズ1 = pose1.png).
+      const publicState = () => ({ current: state.current + 1, poses: state.poses.slice(0, SLOTS).map(clone) });
+
+      async function pngOf(index) {
+        return { slot: index + 1, png: await toBlob(exportCanvas(state.poses[index])), width: SIZE, height: SIZE };
+      }
+
+      function handleMessage(m, requestId) {
+        const fail = (code, text) => post('error', { code, message: text }, requestId);
+        const payload = m.payload === undefined ? {} : m.payload;
+        if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+          return fail('invalid-message', 'payload must be an object');
+        }
+        switch (m.type) {
+          case 'export': {
+            const slot = payload.slot === undefined ? state.current + 1 : payload.slot;
+            if (!Number.isInteger(slot) || slot < 1 || slot > SLOTS) {
+              return fail('invalid-slot', 'slot must be an integer from 1 to ' + SLOTS);
+            }
+            return pngOf(slot - 1).then(
+              (result) => post('exported', result, requestId),
+              () => fail('export-failed', 'could not encode PNG'),
+            );
+          }
+          case 'get-state':
+            return post('state', { state: publicState() }, requestId);
+          case 'set-state': {
+            dragging = null; // a drag in progress must not overwrite the state the parent sent
+            const next = payload.state;
+            if (!next || typeof next !== 'object' || !Array.isArray(next.poses)) {
+              return fail('invalid-state', 'payload.state.poses must be an array');
+            }
+            if (next.poses.length < 1 || next.poses.length > SLOTS) {
+              return fail('invalid-state', 'payload.state.poses must have 1 to ' + SLOTS + ' poses');
+            }
+            const poses = next.poses.map(sanitizePose);
+            if (poses.includes(null)) return fail('invalid-state', 'payload.state.poses contains an invalid pose');
+            const current = next.current === undefined ? state.current + 1 : next.current;
+            if (!Number.isInteger(current) || current < 1 || current > SLOTS) {
+              return fail('invalid-state', 'payload.state.current must be an integer from 1 to ' + SLOTS);
+            }
+            poses.forEach((p, i) => {
+              history[i].push(clone(state.poses[i])); // the user can still undo it
+              if (history[i].length > 50) history[i].shift();
+              state.poses[i] = p;
+            });
+            state.current = current - 1;
+            persist();
+            refresh();
+            return post('state', { state: publicState() }, requestId);
+          }
+          case 'reset':
+            dragging = null;
+            for (let i = 0; i < SLOTS; i++) {
+              state.poses[i] = clone(PRESETS[DEFAULT_PRESET]);
+              history[i].length = 0;
+            }
+            state.current = 0;
+            persist();
+            refresh();
+            return post('state', { state: publicState() }, requestId);
+          default:
+            return fail('invalid-message', 'unknown type: ' + m.type);
+        }
+      }
+
+      if (EMBED) {
+        document.body.classList.add('embed');
+        confirmBtn.hidden = false;
+        saveBtn.classList.remove('primary');
+      }
+      if (SLOTS === 1) document.getElementById('tabs-section').hidden = true;
+
+      if (CAN_MESSAGE) {
+        window.addEventListener('message', (e) => {
+          // Anything not from the parent window at parentOrigin is dropped silently.
+          if (e.origin !== PARENT_ORIGIN || e.source !== window.parent) return;
+          const m = e.data;
+          const requestId =
+            m && typeof m === 'object' && typeof m.requestId === 'string' && m.requestId.length > 0 && m.requestId.length <= 200
+              ? m.requestId
+              : undefined;
+          if (!m || typeof m !== 'object' || m.protocol !== PROTOCOL || m.version !== PROTOCOL_VERSION || typeof m.type !== 'string' || !requestId) {
+            post('error', { code: 'invalid-message', message: 'expected { protocol: "stick-figure-draw", version: 1, type, requestId }' }, requestId);
+            return;
+          }
+          handleMessage(m, requestId);
+        });
+        confirmBtn.addEventListener('click', async () => {
+          try {
+            post('confirm', await pngOf(state.current));
+            say('けっていしました。なおしたいときは、もういちど動かして「けってい」をおしてください。');
+          } catch (e) {
+            say('画像をつくれませんでした。もういちどおしてください。');
+          }
+        });
+      } else if (EMBED) {
+        confirmBtn.disabled = true;
+      }
+
       refresh();
+
+      if (EMBED && !CAN_MESSAGE) warnings.push('親ページと通信できません（parentOrigin を確認してください）。');
+      if (!WS_VALID) warnings.push('ws の指定が正しくないため、ポーズはほぞんされません。');
+      say('');
+      post('ready', { slots: SLOTS, capabilities: CAPABILITIES });
+      if (!WS_VALID) post('error', { code: 'invalid-ws', message: 'ws must match [A-Za-z0-9_.-]{1,64}; state is not persisted' });
     </script>
   </body>
 </html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>test parent</title>
+  </head>
+  <body>
+    <!-- ?src=<child URL>&sibling=<URL of an extra iframe> -->
+    <script>
+      'use strict';
+      const q = new URLSearchParams(location.search);
+      const src = q.get('src');
+      const childOrigin = new URL(src).origin;
+      const iframe = document.createElement('iframe');
+      iframe.id = 'child';
+      iframe.src = src;
+      iframe.width = 900;
+      iframe.height = 800;
+      iframe.allow = 'clipboard-write';
+      document.body.append(iframe);
+      if (q.get('sibling')) {
+        const sib = document.createElement('iframe');
+        sib.id = 'sibling';
+        sib.src = q.get('sibling');
+        document.body.append(sib);
+      }
+
+      // Everything the child sends to this page (from the child's origin only).
+      window.received = [];
+      const waiters = [];
+      window.addEventListener('message', (e) => {
+        if (e.origin !== childOrigin || e.source !== iframe.contentWindow) return;
+        window.received.push(e.data);
+        for (const w of waiters.slice()) {
+          if (w.match(e.data)) {
+            waiters.splice(waiters.indexOf(w), 1);
+            w.resolve(e.data);
+          }
+        }
+      });
+      window.waitFor = (match, timeout = 3000) =>
+        new Promise((resolve, reject) => {
+          const hit = window.received.find(match);
+          if (hit) return resolve(hit);
+          const w = { match, resolve };
+          waiters.push(w);
+          setTimeout(() => {
+            const i = waiters.indexOf(w);
+            if (i >= 0) {
+              waiters.splice(i, 1);
+              reject(new Error('timeout'));
+            }
+          }, timeout);
+        });
+      let n = 0;
+      window.send = (msg) => iframe.contentWindow.postMessage(msg, childOrigin);
+      window.request = (type, payload, timeout) => {
+        const requestId = 'req-' + ++n;
+        const msg = { protocol: 'stick-figure-draw', version: 1, type, requestId };
+        if (payload !== undefined) msg.payload = payload;
+        window.send(msg);
+        return window.waitFor((m) => m.requestId === requestId, timeout);
+      };
+
+      // Pixel statistics of a PNG blob, for checking the exported image.
+      window.analyzePng = async (blob) => {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const signature = Array.from(bytes.slice(0, 8));
+        const bmp = await createImageBitmap(blob);
+        const c = document.createElement('canvas');
+        c.width = bmp.width;
+        c.height = bmp.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(bmp, 0, 0);
+        const data = ctx.getImageData(0, 0, c.width, c.height).data;
+        let colored = 0;
+        let dark = 0;
+        let white = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          if (Math.max(r, g, b) - Math.min(r, g, b) > 24) colored++;
+          else if (r < 64) dark++;
+          else if (r > 245) white++;
+        }
+        let hash = 0;
+        for (const b of bytes) hash = (hash * 31 + b) >>> 0;
+        return { type: blob.type, size: bytes.length, signature, width: bmp.width, height: bmp.height, colored, dark, white, hash };
+      };
+    </script>
+  </body>
+</html>
