@@ -214,7 +214,8 @@
           width: auto;
           overflow: visible;
         }
-        canvas {
+        canvas,
+        body.embed canvas {
           max-height: none;
           width: 100%;
           height: auto;
@@ -288,9 +289,17 @@
       })();
       const WS = params.get('ws');
       const WS_VALID = WS === null || /^[A-Za-z0-9_.-]{1,64}$/.test(WS);
-      // Without ws the original key is used, so standalone data stays where it was.
+      // Standalone without ws keeps the original key, so its data stays where it was.
+      // Embedded without ws uses its own key, so a parent can never overwrite standalone data.
       // An invalid ws is not persisted at all, so it can never overwrite other data.
-      const STORAGE_KEY = WS === null ? 'stickman-pose-maker-v1' : WS_VALID ? 'stick-figure-draw:' + WS + ':state' : null;
+      const STORAGE_KEY =
+        WS === null
+          ? EMBED
+            ? 'stick-figure-draw:default:state'
+            : 'stickman-pose-maker-v1'
+          : WS_VALID
+            ? 'stick-figure-draw:' + WS + ':state'
+            : null;
       function parseParentOrigin() {
         const raw = params.get('parentOrigin');
         if (raw === null) return location.origin === 'null' ? null : location.origin;
@@ -485,8 +494,10 @@
       const fileName = () => 'pose' + (state.current + 1) + '.png';
       const saveBtn = document.getElementById('save');
       const message = document.getElementById('message');
+      // Setup warnings stay visible: an empty say() shows them again instead of clearing them.
+      const warnings = [];
       function say(text) {
-        message.textContent = text;
+        message.textContent = text || warnings.join(' ');
       }
 
       const copyFallback = document.getElementById('copy-fallback');
@@ -757,6 +768,7 @@
           case 'get-state':
             return post('state', { state: publicState() }, requestId);
           case 'set-state': {
+            dragging = null; // a drag in progress must not overwrite the state the parent sent
             const next = payload.state;
             if (!next || typeof next !== 'object' || !Array.isArray(next.poses)) {
               return fail('invalid-state', 'payload.state.poses must be an array');
@@ -781,6 +793,7 @@
             return post('state', { state: publicState() }, requestId);
           }
           case 'reset':
+            dragging = null;
             for (let i = 0; i < SLOTS; i++) {
               state.poses[i] = clone(PRESETS[DEFAULT_PRESET]);
               history[i].length = 0;
@@ -830,10 +843,9 @@
 
       refresh();
 
-      if (EMBED && !CAN_MESSAGE) {
-        say('親ページと通信できません（parentOrigin を確認してください）。');
-      }
-      if (!WS_VALID) say('ws の指定が正しくないため、ポーズはほぞんされません。');
+      if (EMBED && !CAN_MESSAGE) warnings.push('親ページと通信できません（parentOrigin を確認してください）。');
+      if (!WS_VALID) warnings.push('ws の指定が正しくないため、ポーズはほぞんされません。');
+      say('');
       post('ready', { slots: SLOTS, capabilities: CAPABILITIES });
       if (!WS_VALID) post('error', { code: 'invalid-ws', message: 'ws must match [A-Za-z0-9_.-]{1,64}; state is not persisted' });
     </script>

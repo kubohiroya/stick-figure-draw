@@ -273,3 +273,39 @@ test('slots=2 shows two pose tabs and exports each slot', async () => {
   assert.deepEqual(r, [2, 'invalid-slot']);
   await context.close();
 });
+
+test('embed without ws uses its own key and leaves standalone data alone', async () => {
+  const context = await env.browser.newContext();
+  const { page, frame } = await openParent(context, env.parent, childUrl().replace('&ws=test-ws', ''));
+  await page.evaluate(() => waitFor((m) => m.type === 'ready'));
+  await frame.locator('body').evaluate(() => localStorage.setItem('stickman-pose-maker-v1', 'standalone'));
+  await dragJoint(page, frame, 'elbowL', 50, -90);
+  await page.evaluate(() => request('reset'));
+  const store = await frame.locator('body').evaluate(() => ({
+    keys: Object.keys(localStorage).sort(),
+    standalone: localStorage.getItem('stickman-pose-maker-v1'),
+  }));
+  assert.deepEqual(store.keys, ['stick-figure-draw:default:state', 'stickman-pose-maker-v1']);
+  assert.equal(store.standalone, 'standalone');
+  await context.close();
+});
+
+test('the canvas stays square in a narrow, short embed', async () => {
+  const context = await env.browser.newContext({ viewport: { width: 700, height: 500 } });
+  const page = await context.newPage();
+  await page.goto(childUrl());
+  const box = await page.locator('#canvas').boundingBox();
+  assert.ok(Math.abs(box.width - box.height) < 1, `canvas is ${box.width}x${box.height}`);
+  await context.close();
+});
+
+test('setup warnings stay visible after the view refreshes', async () => {
+  const context = await env.browser.newContext();
+  const page = await context.newPage();
+  await page.goto(env.child + '/index.html?embed=1&slots=2&parentOrigin=*');
+  const msg = page.locator('#message');
+  assert.match(await msg.textContent(), /parentOrigin/);
+  await page.locator('#tabs button').nth(1).click();
+  assert.match(await msg.textContent(), /parentOrigin/);
+  await context.close();
+});
