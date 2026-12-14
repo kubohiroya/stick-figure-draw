@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>棒人間ポーズメーカー</title>
+    <style>
+      :root {
+        --bg: #f4f1ea;
+        --ink: #222;
+        --accent: #1f6feb;
+        --accent-ink: #fff;
+        --panel: #fff;
+        --line: #d8d2c4;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Meiryo', system-ui, sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        padding: 10px 16px;
+        display: flex;
+        align-items: baseline;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      header p {
+        margin: 0;
+        font-size: 1rem;
+      }
+      main {
+        flex: 1;
+        display: flex;
+        gap: 16px;
+        padding: 0 16px 16px;
+        min-height: 0;
+      }
+      .stage {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        min-height: 0;
+      }
+      canvas {
+        background: #fff;
+        border: 2px solid var(--line);
+        border-radius: 8px;
+        touch-action: none;
+        max-width: 100%;
+        max-height: calc(100vh - 90px);
+        aspect-ratio: 1 / 1;
+        cursor: default;
+      }
+      canvas.grab {
+        cursor: grab;
+      }
+      canvas.grabbing {
+        cursor: grabbing;
+      }
+      aside {
+        width: 300px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        overflow-y: auto;
+        padding-bottom: 4px;
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px;
+      }
+      section h2 {
+        margin: 0 0 8px;
+        font-size: 1rem;
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+      .tabs button {
+        padding: 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        font-size: 0.85rem;
+        white-space: nowrap;
+      }
+      .tabs img {
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        background: #fff;
+        border-radius: 4px;
+        border: 1px solid var(--line);
+      }
+      .tabs button[aria-pressed='true'] {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      button {
+        font: inherit;
+        font-size: 1rem;
+        min-height: 48px;
+        padding: 6px 8px;
+        border: 2px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      button:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+        font-weight: bold;
+        font-size: 1.15rem;
+        width: 100%;
+      }
+      .save-row {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .legend {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        font-size: 0.9rem;
+        display: grid;
+        gap: 4px;
+      }
+      .dot {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        vertical-align: -2px;
+        margin-right: 6px;
+        border: 2px solid #fff;
+        box-shadow: 0 0 0 1px #888;
+      }
+      #message {
+        min-height: 1.4em;
+        font-size: 0.95rem;
+        margin: 0;
+      }
+      @media (max-width: 760px) {
+        main {
+          flex-direction: column;
+        }
+        .stage {
+          flex: none;
+        }
+        aside {
+          width: auto;
+          overflow: visible;
+        }
+        canvas {
+          max-height: none;
+          width: 100%;
+          height: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>棒人間ポーズメーカー</h1>
+      <p>色のついた丸をドラッグして、ポーズをつくりましょう。</p>
+    </header>
+    <main>
+      <div class="stage">
+        <canvas id="canvas" width="720" height="720" aria-label="棒人間のポーズを編集するキャンバス"></canvas>
+      </div>
+      <aside>
+        <section>
+          <h2>どのポーズ？</h2>
+          <div class="tabs" id="tabs"></div>
+        </section>
+        <section class="save-row">
+          <button type="button" class="primary" id="save">pose1.png でほぞん</button>
+          <button type="button" id="copy">画像をコピー（はりつけ用）</button>
+          <p id="message" role="status" aria-live="polite"></p>
+        </section>
+        <section>
+          <h2>おてほん</h2>
+          <div class="grid2" id="presets"></div>
+        </section>
+        <section>
+          <h2>なおす</h2>
+          <div class="grid2">
+            <button type="button" id="undo">ひとつもどす</button>
+            <button type="button" id="mirror">左右はんてん</button>
+            <button type="button" id="reset">はじめから</button>
+          </div>
+        </section>
+        <section>
+          <h2>うごかしかた</h2>
+          <ul class="legend">
+            <li><span class="dot" style="background: #8e44ad"></span>こし：からだ全体をうごかす</li>
+            <li><span class="dot" style="background: #f1c40f"></span>あたま・くび：上半身をかたむける</li>
+            <li><span class="dot" style="background: #e67e22"></span>ひじ　<span class="dot" style="background: #e74c3c"></span>手</li>
+            <li><span class="dot" style="background: #27ae60"></span>ひざ　<span class="dot" style="background: #2980b9"></span>足</li>
+          </ul>
+        </section>
+      </aside>
+    </main>
+    <script>
+      'use strict';
+
+      const SIZE = 720;
+      const POSE_COUNT = 4;
+      const STORAGE_KEY = 'stickman-pose-maker-v1';
+      const LINE_WIDTH = 10;
+      const HEAD_RADIUS = 48;
+
+      // Bone lengths (canvas pixels).
+      const LEN = {
+        spine: 190, // hip -> neck
+        shoulderDrop: 22, // neck -> shoulder, along the spine
+        head: HEAD_RADIUS + 8, // neck -> head center
+        upperArm: 112,
+        forearm: 104,
+        thigh: 125,
+        shin: 120,
+      };
+
+      // A pose stores the hip position and angles in degrees.
+      // spine, thigh: absolute angle (0 = right, 90 = down).
+      // head, upper arm: relative to spine. forearm: relative to upper arm. shin: relative to thigh.
+      const PRESETS = {
+        きをつけ: { x: 360, y: 400, spine: -90, head: 0, armL: [195, 0], armR: [165, 0], legL: [97, 0], legR: [83, 0] },
+        ばんざい: { x: 360, y: 400, spine: -90, head: 0, armL: [35, 10], armR: [-35, -10], legL: [100, 0], legR: [80, 0] },
+        りょうてよこ: { x: 360, y: 400, spine: -90, head: 0, armL: [90, 0], armR: [-90, 0], legL: [105, 0], legR: [75, 0] },
+        はしる: { x: 360, y: 410, spine: -80, head: -5, armL: [140, -100], armR: [210, 80], legL: [135, -50], legR: [60, 70] },
+      };
+      const DEFAULT_PRESET = 'きをつけ';
+
+      const JOINT_COLORS = {
+        hip: '#8e44ad',
+        neck: '#f1c40f',
+        head: '#f1c40f',
+        elbowL: '#e67e22',
+        elbowR: '#e67e22',
+        handL: '#e74c3c',
+        handR: '#e74c3c',
+        kneeL: '#27ae60',
+        kneeR: '#27ae60',
+        footL: '#2980b9',
+        footR: '#2980b9',
+      };
+
+      const rad = (deg) => (deg * Math.PI) / 180;
+      const deg = (r) => (r * 180) / Math.PI;
+      const clone = (p) => JSON.parse(JSON.stringify(p));
+      const step = (from, angle, length) => ({
+        x: from.x + Math.cos(rad(angle)) * length,
+        y: from.y + Math.sin(rad(angle)) * length,
+      });
+
+      // Forward kinematics: pose -> joint positions.
+      function solve(p) {
+        const hip = { x: p.x, y: p.y };
+        const neck = step(hip, p.spine, LEN.spine);
+        const shoulder = step(hip, p.spine, LEN.spine - LEN.shoulderDrop);
+        const head = step(neck, p.spine + p.head, LEN.head);
+        const j = { hip, neck, shoulder, head };
+        for (const side of ['L', 'R']) {
+          const [upper, lower] = p['arm' + side];
+          const elbow = step(shoulder, p.spine + upper, LEN.upperArm);
+          j['elbow' + side] = elbow;
+          j['hand' + side] = step(elbow, p.spine + upper + lower, LEN.forearm);
+          const [thigh, shin] = p['leg' + side];
+          const knee = step(hip, thigh, LEN.thigh);
+          j['knee' + side] = knee;
+          j['foot' + side] = step(knee, thigh + shin, LEN.shin);
+        }
+        return j;
+      }
+
+      function drawFigure(ctx, p, scale) {
+        const j = solve(p);
+        ctx.save();
+        ctx.scale(scale, scale);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, SIZE, SIZE);
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = LINE_WIDTH;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const path = (...pts) => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (const pt of pts.slice(1)) ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+        };
+        // Neck line stops at the bottom of the head circle.
+        const headBottom = step(j.head, p.spine + p.head + 180, HEAD_RADIUS);
+        path(j.hip, j.neck, headBottom);
+        path(j.shoulder, j.elbowL, j.handL);
+        path(j.shoulder, j.elbowR, j.handR);
+        path(j.hip, j.kneeL, j.footL);
+        path(j.hip, j.kneeR, j.footR);
+        ctx.beginPath();
+        ctx.arc(j.head.x, j.head.y, HEAD_RADIUS, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        return j;
+      }
+
+      function drawHandles(ctx, j, active, hover) {
+        for (const [name, color] of Object.entries(JOINT_COLORS)) {
+          const pt = j[name];
+          const big = name === 'hip' || name === active || name === hover;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, big ? 20 : 15, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.globalAlpha = name === active ? 1 : 0.85;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#fff';
+          ctx.stroke();
+        }
+      }
+
+      // ---------- state ----------
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (saved && Array.isArray(saved.poses) && saved.poses.length === POSE_COUNT) {
+            return { current: Math.min(Math.max(saved.current | 0, 0), POSE_COUNT - 1), poses: saved.poses };
+          }
+        } catch (e) {
+          /* ignore broken storage */
+        }
+        return { current: 0, poses: Array.from({ length: POSE_COUNT }, () => clone(PRESETS[DEFAULT_PRESET])) };
+      }
+      const state = loadState();
+      const history = Array.from({ length: POSE_COUNT }, () => []);
+      const pose = () => state.poses[state.current];
+      function persist() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          /* storage may be unavailable */
+        }
+      }
+      function remember() {
+        const h = history[state.current];
+        h.push(clone(pose()));
+        if (h.length > 50) h.shift();
+      }
+
+      // ---------- rendering ----------
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      let dragging = null;
+      let hovering = null;
+
+      function render() {
+        const j = drawFigure(ctx, pose(), 1);
+        drawHandles(ctx, j, dragging && dragging.name, hovering);
+      }
+
+      const tabsEl = document.getElementById('tabs');
+      const thumbs = [];
+      for (let i = 0; i < POSE_COUNT; i++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const img = document.createElement('img');
+        img.alt = '';
+        const label = document.createElement('span');
+        label.textContent = 'ポーズ' + (i + 1);
+        b.append(img, label);
+        b.addEventListener('click', () => {
+          state.current = i;
+          persist();
+          refresh();
+        });
+        tabsEl.append(b);
+        thumbs.push({ button: b, img });
+      }
+      const thumbCanvas = document.createElement('canvas');
+      thumbCanvas.width = thumbCanvas.height = 120;
+      function updateThumb(i) {
+        drawFigure(thumbCanvas.getContext('2d'), state.poses[i], 120 / SIZE);
+        thumbs[i].img.src = thumbCanvas.toDataURL();
+      }
+
+      const fileName = () => 'pose' + (state.current + 1) + '.png';
+      const saveBtn = document.getElementById('save');
+      const message = document.getElementById('message');
+      function say(text) {
+        message.textContent = text;
+      }
+
+      function refresh() {
+        thumbs.forEach((t, i) => t.button.setAttribute('aria-pressed', String(i === state.current)));
+        saveBtn.textContent = fileName() + ' でほぞん';
+        say('');
+        for (let i = 0; i < POSE_COUNT; i++) updateThumb(i);
+        render();
+      }
+
+      // ---------- dragging ----------
+      function toCanvas(e) {
+        const r = canvas.getBoundingClientRect();
+        return { x: ((e.clientX - r.left) / r.width) * SIZE, y: ((e.clientY - r.top) / r.height) * SIZE };
+      }
+      function hitTest(pt) {
+        const j = solve(pose());
+        const r = canvas.getBoundingClientRect();
+        // Keep the touch target at least ~22 CSS px wide even on small screens.
+        const radius = Math.max(26, (22 * SIZE) / r.width);
+        let best = null;
+        let bestD = radius;
+        for (const name of Object.keys(JOINT_COLORS)) {
+          const d = Math.hypot(j[name].x - pt.x, j[name].y - pt.y);
+          if (d < bestD) {
+            best = name;
+            bestD = d;
+          }
+        }
+        return best;
+      }
+      const angleTo = (from, pt) => deg(Math.atan2(pt.y - from.y, pt.x - from.x));
+
+      function applyDrag(name, pt) {
+        const p = pose();
+        const j = solve(p);
+        const side = name.slice(-1);
+        if (name === 'hip') {
+          p.x = Math.min(Math.max(pt.x - dragging.offset.x, 0), SIZE);
+          p.y = Math.min(Math.max(pt.y - dragging.offset.y, 0), SIZE);
+        } else if (name === 'neck') {
+          p.spine = angleTo(j.hip, pt);
+        } else if (name === 'head') {
+          p.head = angleTo(j.neck, pt) - p.spine;
+        } else if (name.startsWith('elbow')) {
+          p['arm' + side][0] = angleTo(j.shoulder, pt) - p.spine;
+        } else if (name.startsWith('hand')) {
+          p['arm' + side][1] = angleTo(j['elbow' + side], pt) - p.spine - p['arm' + side][0];
+        } else if (name.startsWith('knee')) {
+          p['leg' + side][0] = angleTo(j.hip, pt);
+        } else if (name.startsWith('foot')) {
+          p['leg' + side][1] = angleTo(j['knee' + side], pt) - p['leg' + side][0];
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const pt = toCanvas(e);
+        const name = hitTest(pt);
+        if (!name) return;
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        remember();
+        const hip = solve(pose()).hip;
+        dragging = { name, id: e.pointerId, offset: { x: pt.x - hip.x, y: pt.y - hip.y } };
+        canvas.className = 'grabbing';
+        render();
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        const pt = toCanvas(e);
+        if (dragging && e.pointerId === dragging.id) {
+          applyDrag(dragging.name, pt);
+          render();
+          return;
+        }
+        const h = hitTest(pt);
+        if (h !== hovering) {
+          hovering = h;
+          canvas.className = h ? 'grab' : '';
+          render();
+        }
+      });
+      function endDrag(e) {
+        if (!dragging || e.pointerId !== dragging.id) return;
+        dragging = null;
+        canvas.className = hovering ? 'grab' : '';
+        persist();
+        updateThumb(state.current);
+        render();
+      }
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+      canvas.addEventListener('pointerleave', () => {
+        if (!dragging && hovering) {
+          hovering = null;
+          canvas.className = '';
+          render();
+        }
+      });
+
+      // ---------- buttons ----------
+      function setPose(next) {
+        remember();
+        state.poses[state.current] = next;
+        persist();
+        refresh();
+      }
+
+      const presetsEl = document.getElementById('presets');
+      for (const name of Object.keys(PRESETS)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = name;
+        b.addEventListener('click', () => setPose(clone(PRESETS[name])));
+        presetsEl.append(b);
+      }
+
+      document.getElementById('reset').addEventListener('click', () => setPose(clone(PRESETS[DEFAULT_PRESET])));
+
+      document.getElementById('undo').addEventListener('click', () => {
+        const prev = history[state.current].pop();
+        if (!prev) {
+          say('これ以上もどせません。');
+          return;
+        }
+        state.poses[state.current] = prev;
+        persist();
+        refresh();
+      });
+
+      document.getElementById('mirror').addEventListener('click', () => {
+        const p = pose();
+        const flipArm = ([a, b]) => [-a, -b];
+        const flipLeg = ([a, b]) => [180 - a, -b];
+        setPose({
+          x: SIZE - p.x,
+          y: p.y,
+          spine: 180 - p.spine,
+          head: -p.head,
+          armL: flipArm(p.armR),
+          armR: flipArm(p.armL),
+          legL: flipLeg(p.legR),
+          legR: flipLeg(p.legL),
+        });
+      });
+
+      // The exported image has the figure only (no colored handles).
+      function exportCanvas() {
+        const out = document.createElement('canvas');
+        out.width = out.height = SIZE;
+        drawFigure(out.getContext('2d'), pose(), 1);
+        return out;
+      }
+      const toBlob = (c) => new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+
+      saveBtn.addEventListener('click', async () => {
+        const blob = await toBlob(exportCanvas());
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName();
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        say('「' + fileName() + '」をほぞんしました（ダウンロードフォルダ）。');
+      });
+
+      document.getElementById('copy').addEventListener('click', async () => {
+        try {
+          const blob = await toBlob(exportCanvas());
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          say('コピーしました。はりつけたい所で Ctrl＋V をおしてください。');
+        } catch (e) {
+          say('このブラウザではコピーできません。ほぞんボタンを使ってください。');
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+          e.preventDefault();
+          document.getElementById('undo').click();
+        }
+      });
+
+      refresh();
+    </script>
+  </body>
+</html>
