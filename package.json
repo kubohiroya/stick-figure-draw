@@ -1,6 +1,7 @@
 {
   "name": "stick-figure-draw",
   "private": true,
+  "license": "MPL-2.0",
   "description": "棒人間ポーズメーカー（index.html 1ファイルで動作。package.json はブラウザテスト専用）",
   "scripts": {
     "test": "node --test \"tests/*.test.js\""
