@@ -339,14 +339,15 @@
       const HEAD_RADIUS = 48;
 
       // ---------- language (i18n) ----------
-      // 'ja': 日本語（漢字かな混じり） / 'en': English
+      // 'ja': 日本語（漢字かな混じり） / 'en': English / 'ja-hira': ひらがな表示
       // Choice order: ?lang= query, then the last choice saved in this browser,
       // then the browser's language (Japanese -> 'ja', otherwise 'en').
-      // The old ひらがな-only display ('ja-hira') is no longer offered; that value,
-      // from an old link or an old saved choice, is shown as 'ja'.
+      // 'ja-hira' is used only when a link asks for it with ?lang=ja-hira: it is not
+      // a default, not in the select unless the link asked for it, and never saved.
+      // (A 'ja-hira' saved by an older version is shown as 'ja'.)
       const LOCALES = ['ja', 'en'];
-      const LEGACY_LOCALES = { 'ja-hira': 'ja' };
-      const toLocale = (value) => (LOCALES.includes(value) ? value : LEGACY_LOCALES[value]);
+      const LINK_ONLY_LOCALES = ['ja-hira'];
+      const LEGACY_SAVED = { 'ja-hira': 'ja' };
       const LOCALE_KEY = 'stick-figure-draw:lang';
       function browserLocale() {
         const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
@@ -358,11 +359,12 @@
         return 'en';
       }
       function resolveLocale() {
-        const fromQuery = toLocale(params.get('lang'));
-        if (fromQuery) return fromQuery;
+        const fromQuery = params.get('lang');
+        if (LOCALES.includes(fromQuery) || LINK_ONLY_LOCALES.includes(fromQuery)) return fromQuery;
         try {
-          const saved = toLocale(localStorage.getItem(LOCALE_KEY));
-          if (saved) return saved;
+          const saved = localStorage.getItem(LOCALE_KEY);
+          if (LOCALES.includes(saved)) return saved;
+          if (LEGACY_SAVED[saved]) return LEGACY_SAVED[saved];
         } catch (e) {
           /* storage may be unavailable */
         }
@@ -372,6 +374,45 @@
 
       // Each value is a string, or a function that takes arguments.
       const I18N = {
+        'ja-hira': {
+          appTitle: 'ぼうにんげんポーズメーカー',
+          intro: 'いろのついたまるをドラッグして、ポーズをつくりましょう。',
+          canvasLabel: 'ぼうにんげんのポーズをへんしゅうするキャンバス',
+          sectionLang: 'ことば',
+          langSelectLabel: 'ことばをえらぶ',
+          sectionPose: 'どのポーズ？',
+          pose: (n) => 'ポーズ' + n,
+          confirm: 'このポーズでけってい',
+          save: (file) => file + ' でほぞん',
+          saved: (file) => '「' + file + '」をほぞんしました（ダウンロードフォルダ）。',
+          copy: 'がぞうをコピー（はりつけよう）',
+          copyFallbackText:
+            'したのがぞうをみぎクリック（スマホ・タブレットはながおし）して「がぞうをコピー」をえらぶか、ほぞんボタンでほぞんしたがぞうをつかってください。',
+          copyFallbackAlt: 'コピーようのポーズがぞう',
+          sectionPresets: 'おてほん',
+          sectionFix: 'なおす',
+          undo: 'ひとつもどす',
+          mirror: 'さゆうはんてん',
+          reset: 'はじめから',
+          sectionHow: 'うごかしかた',
+          legendHip: 'こし：からだぜんたいをうごかす',
+          legendHead: 'あたま・くび：じょうはんしんをかたむける',
+          elbow: 'ひじ',
+          hand: 'て',
+          knee: 'ひざ',
+          foot: 'あし',
+          presetStand: 'きをつけ',
+          presetHandsUp: 'ばんざい',
+          presetArmsOut: 'りょうてよこ',
+          presetRun: 'はしる',
+          undoNone: 'これいじょうもどせません。',
+          copied: 'コピーしました。はりつけたいところで Ctrl＋V をおしてください。',
+          copyFailed: 'この画面ではコピーできませんでした。',
+          confirmed: 'けっていしました。なおしたいときは、もういちどうごかして「けってい」をおしてください。',
+          confirmFailed: 'がぞうをつくれませんでした。もういちどおしてください。',
+          warnEmbed: 'おやページとつうしんできません（parentOrigin をかくにんしてください）。',
+          warnWs: 'ws のしていがただしくないため、ポーズはほぞんされません。',
+        },
         ja: {
           appTitle: '棒人間ポーズメーカー',
           intro: '色のついた丸をドラッグして、ポーズを作りましょう。',
@@ -853,6 +894,8 @@
 
       // ---------- language switch ----------
       const langSelect = document.getElementById('lang');
+      // The ひらがな choice appears only on pages opened with ?lang=ja-hira.
+      if (locale === 'ja-hira') langSelect.prepend(new Option('ひらがな', 'ja-hira'));
       // Every piece of text is set from I18N here, so switching only needs this and refresh().
       function applyLocale() {
         document.documentElement.lang = locale === 'en' ? 'en' : 'ja';
@@ -875,12 +918,16 @@
         langSelect.value = locale;
       }
       langSelect.addEventListener('change', () => {
-        if (!LOCALES.includes(langSelect.value)) return;
-        locale = langSelect.value;
-        try {
-          localStorage.setItem(LOCALE_KEY, locale);
-        } catch (e) {
-          /* storage may be unavailable: the choice then lasts for this page only */
+        const value = langSelect.value;
+        if (!LOCALES.includes(value) && !LINK_ONLY_LOCALES.includes(value)) return;
+        locale = value;
+        // A link-only language lasts for this page only.
+        if (LOCALES.includes(value)) {
+          try {
+            localStorage.setItem(LOCALE_KEY, value);
+          } catch (e) {
+            /* storage may be unavailable: the choice then lasts for this page only */
+          }
         }
         applyLocale();
         refresh();

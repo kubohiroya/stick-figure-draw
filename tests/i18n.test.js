@@ -36,24 +36,44 @@ test('Japanese browser: default is Japanese (漢字かな混じり); ?lang=en se
   await context3.close();
 });
 
-// The ひらがな-only display was withdrawn: it is not offered, and old links or
-// old saved choices that ask for it get the normal Japanese display.
-test('ひらがな display is not offered; old ja-hira links and saved choices show Japanese', async () => {
+// ひらがな display is used only when a link asks for it with ?lang=ja-hira.
+test('?lang=ja-hira shows ひらがな, only for that link', async () => {
   const context = await env.browser.newContext();
-  const page = await open(context);
-  assert.deepEqual(await page.locator('#lang option').evaluateAll((os) => os.map((o) => o.value)), ['ja', 'en']);
+  const plain = await open(context);
+  assert.deepEqual(await plain.locator('#lang option').evaluateAll((os) => os.map((o) => o.value)), ['ja', 'en']);
 
-  const old = await open(context, '?lang=ja-hira');
-  assert.equal(await old.locator('h1').textContent(), '棒人間ポーズメーカー');
-  assert.equal(await old.locator('#save').textContent(), 'pose1.png で保存');
-  assert.equal(await old.locator('#lang').inputValue(), 'ja');
+  const hira = await open(context, '?lang=ja-hira');
+  assert.equal(await hira.locator('h1').textContent(), 'ぼうにんげんポーズメーカー');
+  assert.equal(await hira.locator('#save').textContent(), 'pose1.png でほぞん');
+  assert.equal(await hira.locator('#presets button', { hasText: 'ばんざい' }).count(), 1);
+  assert.equal(await hira.locator('#lang').inputValue(), 'ja-hira');
+  assert.equal(await hira.evaluate(() => document.documentElement.lang), 'ja');
+
+  // Not saved: the same browser opened without ?lang= is not ひらがな.
+  assert.equal(await hira.evaluate(() => localStorage.getItem('stick-figure-draw:lang')), null);
+  const again = await open(context);
+  assert.equal(await again.locator('h1').textContent(), '棒人間ポーズメーカー');
+
+  // Switching away and back on the ja-hira page works, and only the normal choice is saved.
+  await hira.locator('#lang').selectOption('en');
+  assert.equal(await hira.locator('h1').textContent(), 'Stick Figure Pose Maker');
+  await hira.locator('#lang').selectOption('ja-hira');
+  assert.equal(await hira.locator('h1').textContent(), 'ぼうにんげんポーズメーカー');
+  assert.equal(await hira.evaluate(() => localStorage.getItem('stick-figure-draw:lang')), 'en');
   await context.close();
 
+  // A ja-hira saved by an older version is not used without the link.
   const context2 = await env.browser.newContext({ locale: 'en-US' });
   await context2.addInitScript(() => localStorage.setItem('stick-figure-draw:lang', 'ja-hira'));
-  const saved = await open(context2);
-  assert.equal(await saved.locator('h1').textContent(), '棒人間ポーズメーカー');
+  assert.equal(await (await open(context2)).locator('h1').textContent(), '棒人間ポーズメーカー');
   await context2.close();
+});
+
+test('setup warnings follow ?lang=ja-hira', async () => {
+  const context = await env.browser.newContext();
+  const page = await open(context, '?ws=bad%20id&lang=ja-hira');
+  assert.match(await page.locator('#message').textContent(), /ws のしていがただしくない/);
+  await context.close();
 });
 
 test('the page before scripts run has no ひらがな-only text', async () => {
