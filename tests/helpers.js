@@ -6,6 +6,9 @@ const { startServer } = require('./server');
 async function setup() {
   const servers = await Promise.all([startServer(), startServer(), startServer()]);
   const browser = await chromium.launch();
+  // Tests run as a Japanese browser unless a test asks otherwise (the page follows the browser language).
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = (options = {}) => newContext({ locale: 'ja-JP', ...options });
   return {
     browser,
     child: servers[0].origin,

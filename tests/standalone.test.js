@@ -18,7 +18,8 @@ async function open(context, init) {
   if (init) await page.addInitScript(init);
   const messages = [];
   page.on('console', (m) => messages.push(m.text()));
-  await page.goto(env.child + '/index.html');
+  // The Japanese strings below are the ひらがな ones, so pin that language.
+  await page.goto(env.child + '/index.html?lang=ja-hira');
   await page.locator('#canvas').waitFor();
   return { page, frame: page.mainFrame(), messages };
 }
@@ -27,7 +28,7 @@ const state = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sti
 test('layout: header, 4 pose tabs, no confirm button', async () => {
   const context = await env.browser.newContext();
   const { page } = await open(context);
-  assert.equal(await page.locator('h1').textContent(), '棒人間ポーズメーカー');
+  assert.equal(await page.locator('h1').textContent(), 'ぼうにんげんポーズメーカー');
   assert.equal(await page.locator('#tabs button').count(), 4);
   assert.equal(await page.locator('#confirm').isVisible(), false);
   assert.equal(await page.locator('#save').textContent(), 'pose1.png でほぞん');
@@ -45,7 +46,7 @@ test('drag, undo (button and Ctrl+Z), mirror, tabs, and persistence after reload
   await page.locator('#undo').click();
   assert.deepEqual((await state(page)).poses[0].armR, [165, 0]);
   await page.locator('#undo').click();
-  assert.equal(await page.locator('#message').textContent(), 'これ以上もどせません。');
+  assert.equal(await page.locator('#message').textContent(), 'これいじょうもどせません。');
 
   await dragJoint(page, frame, 'hip', -100, 0);
   const moved = (await state(page)).poses[0].x;
@@ -109,7 +110,7 @@ test('copy failure shows an alternative (image to copy manually / save)', async 
   await page.locator('#copy').click();
   await page.locator('#copy-fallback').waitFor();
   assert.match(await page.locator('#message').textContent(), /コピーできませんでした/);
-  assert.match(await page.locator('#copy-fallback').textContent(), /右クリック/);
+  assert.match(await page.locator('#copy-fallback').textContent(), /みぎクリック/);
   const size = await page.locator('#copy-fallback-img').evaluate(async (img) => {
     await img.decode();
     return [img.naturalWidth, img.naturalHeight];

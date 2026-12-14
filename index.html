@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>棒人間ポーズメーカー</title>
+    <title>ぼうにんげんポーズメーカー</title>
     <style>
       :root {
         --bg: #f4f1ea;
@@ -141,6 +141,21 @@
         outline: 3px solid var(--accent);
         outline-offset: 2px;
       }
+      select {
+        font: inherit;
+        font-size: 1rem;
+        min-height: 48px;
+        width: 100%;
+        padding: 6px 8px;
+        border: 2px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+        color: var(--ink);
+      }
+      select:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
       button.primary {
         background: var(--accent);
         color: var(--accent-ink);
@@ -225,49 +240,57 @@
   </head>
   <body>
     <header>
-      <h1>棒人間ポーズメーカー</h1>
-      <p>色のついた丸をドラッグして、ポーズをつくりましょう。</p>
+      <h1 data-i18n="appTitle">ぼうにんげんポーズメーカー</h1>
+      <p data-i18n="intro">いろのついたまるをドラッグして、ポーズをつくりましょう。</p>
     </header>
     <main>
       <div class="stage">
-        <canvas id="canvas" width="720" height="720" aria-label="棒人間のポーズを編集するキャンバス"></canvas>
+        <canvas id="canvas" width="720" height="720" data-i18n-aria="canvasLabel" aria-label="ぼうにんげんのポーズをへんしゅうするキャンバス"></canvas>
       </div>
       <aside>
+        <section>
+          <h2 data-i18n="sectionLang">ことば</h2>
+          <select id="lang" data-i18n-aria="langSelectLabel" aria-label="ことばをえらぶ">
+            <option value="ja-hira">ひらがな</option>
+            <option value="ja">漢字かな混じり</option>
+            <option value="en">English</option>
+          </select>
+        </section>
         <section id="tabs-section">
-          <h2>どのポーズ？</h2>
+          <h2 data-i18n="sectionPose">どのポーズ？</h2>
           <div class="tabs" id="tabs"></div>
         </section>
         <section class="save-row">
-          <button type="button" class="primary" id="confirm" hidden>このポーズでけってい</button>
+          <button type="button" class="primary" id="confirm" data-i18n="confirm" hidden>このポーズでけってい</button>
           <button type="button" class="primary" id="save">pose1.png でほぞん</button>
-          <button type="button" id="copy">画像をコピー（はりつけ用）</button>
+          <button type="button" id="copy" data-i18n="copy">がぞうをコピー（はりつけよう）</button>
           <p id="message" role="status" aria-live="polite"></p>
           <div id="copy-fallback" hidden>
-            <p>
-              下の画像を右クリック（スマホ・タブレットは長おし）して「画像をコピー」をえらぶか、ほぞんボタンでほぞんした画像を使ってください。
+            <p data-i18n="copyFallbackText">
+              したのがぞうをみぎクリック（スマホ・タブレットはながおし）して「がぞうをコピー」をえらぶか、ほぞんボタンでほぞんしたがぞうをつかってください。
             </p>
-            <img id="copy-fallback-img" alt="コピー用のポーズ画像" />
+            <img id="copy-fallback-img" data-i18n-alt="copyFallbackAlt" alt="コピーようのポーズがぞう" />
           </div>
         </section>
         <section>
-          <h2>おてほん</h2>
+          <h2 data-i18n="sectionPresets">おてほん</h2>
           <div class="grid2" id="presets"></div>
         </section>
         <section>
-          <h2>なおす</h2>
+          <h2 data-i18n="sectionFix">なおす</h2>
           <div class="grid2">
-            <button type="button" id="undo">ひとつもどす</button>
-            <button type="button" id="mirror">左右はんてん</button>
-            <button type="button" id="reset">はじめから</button>
+            <button type="button" id="undo" data-i18n="undo">ひとつもどす</button>
+            <button type="button" id="mirror" data-i18n="mirror">さゆうはんてん</button>
+            <button type="button" id="reset" data-i18n="reset">はじめから</button>
           </div>
         </section>
         <section>
-          <h2>うごかしかた</h2>
+          <h2 data-i18n="sectionHow">うごかしかた</h2>
           <ul class="legend">
-            <li><span class="dot" style="background: #8e44ad"></span>こし：からだ全体をうごかす</li>
-            <li><span class="dot" style="background: #f1c40f"></span>あたま・くび：上半身をかたむける</li>
-            <li><span class="dot" style="background: #e67e22"></span>ひじ　<span class="dot" style="background: #e74c3c"></span>手</li>
-            <li><span class="dot" style="background: #27ae60"></span>ひざ　<span class="dot" style="background: #2980b9"></span>足</li>
+            <li><span class="dot" style="background: #8e44ad"></span><span data-i18n="legendHip">こし：からだぜんたいをうごかす</span></li>
+            <li><span class="dot" style="background: #f1c40f"></span><span data-i18n="legendHead">あたま・くび：じょうはんしんをかたむける</span></li>
+            <li><span class="dot" style="background: #e67e22"></span><span data-i18n="elbow">ひじ</span>　<span class="dot" style="background: #e74c3c"></span><span data-i18n="hand">て</span></li>
+            <li><span class="dot" style="background: #27ae60"></span><span data-i18n="knee">ひざ</span>　<span class="dot" style="background: #2980b9"></span><span data-i18n="foot">あし</span></li>
           </ul>
         </section>
       </aside>
@@ -316,6 +339,159 @@
       const LINE_WIDTH = 10;
       const HEAD_RADIUS = 48;
 
+      // ---------- language (i18n) ----------
+      // 'ja-hira': ひらがな表示 / 'ja': 漢字かな混じり / 'en': English
+      // Choice order: ?lang= query, then the last choice saved in this browser,
+      // then the browser's language (Japanese -> 'ja', otherwise 'en').
+      const LOCALES = ['ja-hira', 'ja', 'en'];
+      const LOCALE_KEY = 'stick-figure-draw:lang';
+      function browserLocale() {
+        const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+        for (const lang of langs) {
+          const base = String(lang).toLowerCase().split('-')[0];
+          if (base === 'ja') return 'ja';
+          if (base === 'en') return 'en';
+        }
+        return 'en';
+      }
+      function resolveLocale() {
+        const fromQuery = params.get('lang');
+        if (LOCALES.includes(fromQuery)) return fromQuery;
+        try {
+          const saved = localStorage.getItem(LOCALE_KEY);
+          if (LOCALES.includes(saved)) return saved;
+        } catch (e) {
+          /* storage may be unavailable */
+        }
+        return browserLocale();
+      }
+      let locale = resolveLocale();
+
+      // Each value is a string, or a function that takes arguments.
+      const I18N = {
+        'ja-hira': {
+          appTitle: 'ぼうにんげんポーズメーカー',
+          intro: 'いろのついたまるをドラッグして、ポーズをつくりましょう。',
+          canvasLabel: 'ぼうにんげんのポーズをへんしゅうするキャンバス',
+          sectionLang: 'ことば',
+          langSelectLabel: 'ことばをえらぶ',
+          sectionPose: 'どのポーズ？',
+          pose: (n) => 'ポーズ' + n,
+          confirm: 'このポーズでけってい',
+          save: (file) => file + ' でほぞん',
+          saved: (file) => '「' + file + '」をほぞんしました（ダウンロードフォルダ）。',
+          copy: 'がぞうをコピー（はりつけよう）',
+          copyFallbackText:
+            'したのがぞうをみぎクリック（スマホ・タブレットはながおし）して「がぞうをコピー」をえらぶか、ほぞんボタンでほぞんしたがぞうをつかってください。',
+          copyFallbackAlt: 'コピーようのポーズがぞう',
+          sectionPresets: 'おてほん',
+          sectionFix: 'なおす',
+          undo: 'ひとつもどす',
+          mirror: 'さゆうはんてん',
+          reset: 'はじめから',
+          sectionHow: 'うごかしかた',
+          legendHip: 'こし：からだぜんたいをうごかす',
+          legendHead: 'あたま・くび：じょうはんしんをかたむける',
+          elbow: 'ひじ',
+          hand: 'て',
+          knee: 'ひざ',
+          foot: 'あし',
+          presetStand: 'きをつけ',
+          presetHandsUp: 'ばんざい',
+          presetArmsOut: 'りょうてよこ',
+          presetRun: 'はしる',
+          undoNone: 'これいじょうもどせません。',
+          copied: 'コピーしました。はりつけたいところで Ctrl＋V をおしてください。',
+          copyFailed: 'この画面ではコピーできませんでした。',
+          confirmed: 'けっていしました。なおしたいときは、もういちどうごかして「けってい」をおしてください。',
+          confirmFailed: 'がぞうをつくれませんでした。もういちどおしてください。',
+          warnEmbed: 'おやページとつうしんできません（parentOrigin をかくにんしてください）。',
+          warnWs: 'ws のしていがただしくないため、ポーズはほぞんされません。',
+        },
+        ja: {
+          appTitle: '棒人間ポーズメーカー',
+          intro: '色のついた丸をドラッグして、ポーズを作りましょう。',
+          canvasLabel: '棒人間のポーズを編集するキャンバス',
+          sectionLang: '言語',
+          langSelectLabel: '言語を選ぶ',
+          sectionPose: 'どのポーズ？',
+          pose: (n) => 'ポーズ' + n,
+          confirm: 'このポーズで決定',
+          save: (file) => file + ' で保存',
+          saved: (file) => '「' + file + '」を保存しました（ダウンロードフォルダ）。',
+          copy: '画像をコピー（貼り付け用）',
+          copyFallbackText:
+            '下の画像を右クリック（スマホ・タブレットは長押し）して「画像をコピー」を選ぶか、保存ボタンで保存した画像を使ってください。',
+          copyFallbackAlt: 'コピー用のポーズ画像',
+          sectionPresets: 'お手本',
+          sectionFix: '直す',
+          undo: '一つ戻す',
+          mirror: '左右反転',
+          reset: 'はじめから',
+          sectionHow: '動かし方',
+          legendHip: '腰：体全体を動かす',
+          legendHead: '頭・首：上半身を傾ける',
+          elbow: '肘',
+          hand: '手',
+          knee: '膝',
+          foot: '足',
+          presetStand: '気をつけ',
+          presetHandsUp: '万歳',
+          presetArmsOut: '両手横',
+          presetRun: '走る',
+          undoNone: 'これ以上戻せません。',
+          copied: 'コピーしました。貼り付けたい所で Ctrl＋V を押してください。',
+          copyFailed: 'この画面ではコピーできませんでした。',
+          confirmed: '決定しました。直したいときは、もう一度動かして「決定」を押してください。',
+          confirmFailed: '画像を作れませんでした。もう一度押してください。',
+          warnEmbed: '親ページと通信できません（parentOrigin を確認してください）。',
+          warnWs: 'ws の指定が正しくないため、ポーズは保存されません。',
+        },
+        en: {
+          appTitle: 'Stick Figure Pose Maker',
+          intro: 'Drag the colored circles to make a pose.',
+          canvasLabel: 'Canvas for editing the stick figure pose',
+          sectionLang: 'Language',
+          langSelectLabel: 'Choose language',
+          sectionPose: 'Which pose?',
+          pose: (n) => 'Pose ' + n,
+          confirm: 'Confirm this pose',
+          save: (file) => 'Save ' + file,
+          saved: (file) => 'Saved "' + file + '" to your Downloads folder.',
+          copy: 'Copy image (for pasting)',
+          copyFallbackText:
+            'Right-click the image below (long-press on a phone or tablet) and choose "Copy image", or use the save button and use the saved image.',
+          copyFallbackAlt: 'Pose image to copy',
+          sectionPresets: 'Presets',
+          sectionFix: 'Edit',
+          undo: 'Undo',
+          mirror: 'Flip left/right',
+          reset: 'Reset',
+          sectionHow: 'How to move',
+          legendHip: 'Hip: move the whole body',
+          legendHead: 'Head and neck: tilt the upper body',
+          elbow: 'Elbow',
+          hand: 'Hand',
+          knee: 'Knee',
+          foot: 'Foot',
+          presetStand: 'Stand',
+          presetHandsUp: 'Hands up',
+          presetArmsOut: 'Arms out',
+          presetRun: 'Run',
+          undoNone: 'Nothing more to undo.',
+          copied: 'Copied. Press Ctrl+V where you want to paste.',
+          copyFailed: 'Copying is not available on this screen.',
+          confirmed: 'Confirmed. To change it, move the figure again and press "Confirm" once more.',
+          confirmFailed: 'Could not create the image. Please try again.',
+          warnEmbed: 'Cannot communicate with the parent page (check parentOrigin).',
+          warnWs: 'The ws value is invalid, so the pose will not be saved.',
+        },
+      };
+      function t(key, ...args) {
+        const entry = I18N[locale][key] ?? I18N.ja[key];
+        return typeof entry === 'function' ? entry(...args) : entry;
+      }
+
       // Bone lengths (canvas pixels).
       const LEN = {
         spine: 190, // hip -> neck
@@ -330,13 +506,15 @@
       // A pose stores the hip position and angles in degrees.
       // spine, thigh: absolute angle (0 = right, 90 = down).
       // head, upper arm: relative to spine. forearm: relative to upper arm. shin: relative to thigh.
+      // Keys are ids; their labels come from I18N (PRESET_KEYS).
       const PRESETS = {
-        きをつけ: { x: 360, y: 400, spine: -90, head: 0, armL: [195, 0], armR: [165, 0], legL: [97, 0], legR: [83, 0] },
-        ばんざい: { x: 360, y: 400, spine: -90, head: 0, armL: [35, 10], armR: [-35, -10], legL: [100, 0], legR: [80, 0] },
-        りょうてよこ: { x: 360, y: 400, spine: -90, head: 0, armL: [90, 0], armR: [-90, 0], legL: [105, 0], legR: [75, 0] },
-        はしる: { x: 360, y: 410, spine: -80, head: -5, armL: [140, -100], armR: [210, 80], legL: [135, -50], legR: [60, 70] },
+        stand: { x: 360, y: 400, spine: -90, head: 0, armL: [195, 0], armR: [165, 0], legL: [97, 0], legR: [83, 0] },
+        handsUp: { x: 360, y: 400, spine: -90, head: 0, armL: [35, 10], armR: [-35, -10], legL: [100, 0], legR: [80, 0] },
+        armsOut: { x: 360, y: 400, spine: -90, head: 0, armL: [90, 0], armR: [-90, 0], legL: [105, 0], legR: [75, 0] },
+        run: { x: 360, y: 410, spine: -80, head: -5, armL: [140, -100], armR: [210, 80], legL: [135, -50], legR: [60, 70] },
       };
-      const DEFAULT_PRESET = 'きをつけ';
+      const PRESET_KEYS = { stand: 'presetStand', handsUp: 'presetHandsUp', armsOut: 'presetArmsOut', run: 'presetRun' };
+      const DEFAULT_PRESET = 'stand';
 
       const JOINT_COLORS = {
         hip: '#8e44ad',
@@ -474,7 +652,6 @@
         const img = document.createElement('img');
         img.alt = '';
         const label = document.createElement('span');
-        label.textContent = 'ポーズ' + (i + 1);
         b.append(img, label);
         b.addEventListener('click', () => {
           state.current = i;
@@ -482,7 +659,7 @@
           refresh();
         });
         tabsEl.append(b);
-        thumbs.push({ button: b, img });
+        thumbs.push({ button: b, img, label });
       }
       const thumbCanvas = document.createElement('canvas');
       thumbCanvas.width = thumbCanvas.height = 120;
@@ -495,9 +672,10 @@
       const saveBtn = document.getElementById('save');
       const message = document.getElementById('message');
       // Setup warnings stay visible: an empty say() shows them again instead of clearing them.
+      // They are stored as keys, so they are shown in the current language.
       const warnings = [];
       function say(text) {
-        message.textContent = text || warnings.join(' ');
+        message.textContent = text || warnings.map((key) => t(key)).join(' ');
       }
 
       const copyFallback = document.getElementById('copy-fallback');
@@ -511,8 +689,8 @@
       }
 
       function refresh() {
-        thumbs.forEach((t, i) => t.button.setAttribute('aria-pressed', String(i === state.current)));
-        saveBtn.textContent = fileName() + ' でほぞん';
+        thumbs.forEach((tab, i) => tab.button.setAttribute('aria-pressed', String(i === state.current)));
+        saveBtn.textContent = t('save', fileName());
         say('');
         hideCopyFallback();
         for (let i = 0; i < SLOTS; i++) updateThumb(i);
@@ -618,12 +796,13 @@
       }
 
       const presetsEl = document.getElementById('presets');
-      for (const name of Object.keys(PRESETS)) {
+      const presetButtons = [];
+      for (const key of Object.keys(PRESETS)) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = name;
-        b.addEventListener('click', () => setPose(clone(PRESETS[name])));
+        b.addEventListener('click', () => setPose(clone(PRESETS[key])));
         presetsEl.append(b);
+        presetButtons.push({ button: b, key });
       }
 
       document.getElementById('reset').addEventListener('click', () => setPose(clone(PRESETS[DEFAULT_PRESET])));
@@ -631,7 +810,7 @@
       document.getElementById('undo').addEventListener('click', () => {
         const prev = history[state.current].pop();
         if (!prev) {
-          say('これ以上もどせません。');
+          say(t('undoNone'));
           return;
         }
         state.poses[state.current] = prev;
@@ -677,7 +856,7 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        say('「' + fileName() + '」をほぞんしました（ダウンロードフォルダ）。');
+        say(t('saved', fileName()));
       });
 
       document.getElementById('copy').addEventListener('click', async () => {
@@ -690,9 +869,9 @@
             throw new Error('clipboard unavailable');
           }
           await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-          say('コピーしました。はりつけたい所で Ctrl＋V をおしてください。');
+          say(t('copied'));
         } catch (e) {
-          say('この画面ではコピーできませんでした。');
+          say(t('copyFailed'));
           if (blob) {
             copyFallbackUrl = URL.createObjectURL(blob);
             copyFallbackImg.src = copyFallbackUrl;
@@ -706,6 +885,41 @@
           e.preventDefault();
           document.getElementById('undo').click();
         }
+      });
+
+      // ---------- language switch ----------
+      const langSelect = document.getElementById('lang');
+      // Every piece of text is set from I18N here, so switching only needs this and refresh().
+      function applyLocale() {
+        document.documentElement.lang = locale === 'en' ? 'en' : 'ja';
+        document.title = t('appTitle');
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          el.textContent = t(el.dataset.i18n);
+        });
+        document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+          el.setAttribute('aria-label', t(el.dataset.i18nAria));
+        });
+        document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
+          el.setAttribute('alt', t(el.dataset.i18nAlt));
+        });
+        thumbs.forEach((tab, i) => {
+          tab.label.textContent = t('pose', i + 1);
+        });
+        presetButtons.forEach(({ button, key }) => {
+          button.textContent = t(PRESET_KEYS[key]);
+        });
+        langSelect.value = locale;
+      }
+      langSelect.addEventListener('change', () => {
+        if (!LOCALES.includes(langSelect.value)) return;
+        locale = langSelect.value;
+        try {
+          localStorage.setItem(LOCALE_KEY, locale);
+        } catch (e) {
+          /* storage may be unavailable: the choice then lasts for this page only */
+        }
+        applyLocale();
+        refresh();
       });
 
       // ---------- embed mode: postMessage contract v1 (see README) ----------
@@ -832,19 +1046,20 @@
         confirmBtn.addEventListener('click', async () => {
           try {
             post('confirm', await pngOf(state.current));
-            say('けっていしました。なおしたいときは、もういちど動かして「けってい」をおしてください。');
+            say(t('confirmed'));
           } catch (e) {
-            say('画像をつくれませんでした。もういちどおしてください。');
+            say(t('confirmFailed'));
           }
         });
       } else if (EMBED) {
         confirmBtn.disabled = true;
       }
 
+      applyLocale();
       refresh();
 
-      if (EMBED && !CAN_MESSAGE) warnings.push('親ページと通信できません（parentOrigin を確認してください）。');
-      if (!WS_VALID) warnings.push('ws の指定が正しくないため、ポーズはほぞんされません。');
+      if (EMBED && !CAN_MESSAGE) warnings.push('warnEmbed');
+      if (!WS_VALID) warnings.push('warnWs');
       say('');
       post('ready', { slots: SLOTS, capabilities: CAPABILITIES });
       if (!WS_VALID) post('error', { code: 'invalid-ws', message: 'ws must match [A-Za-z0-9_.-]{1,64}; state is not persisted' });
