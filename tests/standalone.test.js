@@ -121,6 +121,34 @@ test('save downloads poseN.png at 720x720', async () => {
   await context.close();
 });
 
+test('filename keeps a Japanese name across slots and adds the PNG extension', async () => {
+  const context = await env.browser.newContext({ acceptDownloads: true });
+  const page = await context.newPage();
+  const query = new URLSearchParams({ filename: '決めポーズ 1＆2', lang: 'ja' });
+  await page.goto(env.child + '/index.html?' + query);
+  const name = '決めポーズ 1＆2.png';
+  const save = page.locator('#save');
+  assert.equal(await save.getAttribute('aria-label'), name + ' をダウンロード');
+  await page.locator('#tabs button').nth(2).click();
+  assert.equal(await save.getAttribute('aria-label'), name + ' をダウンロード');
+  const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
+  assert.equal(download.suggestedFilename(), name);
+  assert.deepEqual(pngSize(fs.readFileSync(await download.path())), { width: 720, height: 720 });
+  assert.ok((await page.locator('#message').textContent()).includes(name));
+  await context.close();
+});
+
+test('empty or invalid filename falls back to the selected slot', async () => {
+  const context = await env.browser.newContext();
+  const page = await context.newPage();
+  for (const filename of ['', '  ', '.png', '../a', 'a\\b', 'a:b', 'a\nb', 'NUL.png', 'あ'.repeat(90)]) {
+    await page.goto(env.child + '/index.html?' + new URLSearchParams({ filename }));
+    await page.locator('#tabs button').nth(1).click();
+    assert.equal(await page.locator('#save').getAttribute('aria-label'), 'pose2.png をダウンロード', filename);
+  }
+  await context.close();
+});
+
 test('copy writes a PNG to the clipboard', async () => {
   const context = await env.browser.newContext();
   const { page } = await open(context, () => {
