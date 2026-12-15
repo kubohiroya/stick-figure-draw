@@ -58,13 +58,18 @@
         min-width: 0;
         min-height: 0;
       }
+      .editor {
+        position: relative;
+        width: min(100%, 720px, calc(100vh - 90px));
+      }
       canvas {
+        display: block;
+        width: 100%;
+        height: auto;
         background: #fff;
         border: 2px solid var(--line);
         border-radius: 8px;
         touch-action: none;
-        max-width: 100%;
-        max-height: calc(100vh - 90px);
         aspect-ratio: 1 / 1;
         cursor: default;
       }
@@ -92,9 +97,11 @@
         margin: 0 0 8px;
         font-size: 1rem;
       }
-      .tabs {
+      .tabs,
+      #presets,
+      .tools {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 6px;
       }
       .tabs button {
@@ -106,11 +113,15 @@
         font-size: 0.85rem;
         white-space: nowrap;
       }
-      .tabs img {
+      .tabs img,
+      #presets img {
+        display: block;
         width: 100%;
         aspect-ratio: 1 / 1;
         background: #fff;
-        border-radius: 4px;
+        border-radius: 6px;
+      }
+      .tabs img {
         border: 1px solid var(--line);
       }
       .tabs button[aria-pressed='true'] {
@@ -118,10 +129,31 @@
         color: var(--accent-ink);
         border-color: var(--accent);
       }
-      .grid2 {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
+      #presets button {
+        padding: 0;
+      }
+      .tools {
+        grid-template-columns: repeat(3, 1fr);
+        margin-top: 8px;
+      }
+      #save {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 44px;
+        min-height: 44px;
+        box-shadow: 0 2px 6px #0001;
+      }
+      button svg {
+        display: block;
+        width: 24px;
+        height: 24px;
+        margin: auto;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
       }
       button {
         font: inherit;
@@ -141,20 +173,48 @@
         outline: 3px solid var(--accent);
         outline-offset: 2px;
       }
-      select {
-        font: inherit;
-        font-size: 1rem;
-        min-height: 48px;
-        width: 100%;
-        padding: 6px 8px;
-        border: 2px solid var(--line);
-        border-radius: 8px;
-        background: #fff;
-        color: var(--ink);
+      button[aria-label] {
+        position: relative;
       }
-      select:focus-visible {
-        outline: 3px solid var(--accent);
-        outline-offset: 2px;
+      button[aria-label]::after {
+        content: attr(aria-label);
+        position: absolute;
+        z-index: 1;
+        top: calc(100% + 6px);
+        left: 0;
+        width: max-content;
+        padding: 5px 9px;
+        border-radius: 5px;
+        background: var(--ink);
+        color: white;
+        font-size: 0.85rem;
+        pointer-events: none;
+        visibility: hidden;
+      }
+      #presets button:nth-child(2)::after {
+        left: -50%;
+      }
+      #presets button:nth-child(3)::after {
+        left: auto;
+        right: -50%;
+      }
+      #save::after,
+      #presets button:last-child::after,
+      .tools button:last-child::after {
+        right: 0;
+        left: auto;
+      }
+      .tools button::after {
+        top: auto;
+        bottom: calc(100% + 6px);
+      }
+      button[aria-label]:focus-visible::after {
+        visibility: visible;
+      }
+      @media (hover: hover) {
+        button[aria-label]:hover::after {
+          visibility: visible;
+        }
       }
       button.primary {
         background: var(--accent);
@@ -163,11 +223,6 @@
         font-weight: bold;
         font-size: 1.15rem;
         width: 100%;
-      }
-      .save-row {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
       }
       .legend {
         list-style: none;
@@ -188,9 +243,11 @@
         box-shadow: 0 0 0 1px #888;
       }
       #message {
-        min-height: 1.4em;
         font-size: 0.95rem;
         margin: 0;
+      }
+      #message:not(:empty) {
+        margin-top: 6px;
       }
       [hidden] {
         display: none !important;
@@ -215,12 +272,20 @@
       body.embed main {
         padding-top: 8px;
       }
-      body.embed canvas {
-        max-height: calc(100vh - 24px);
+      body.embed .editor {
+        width: min(100%, 720px, calc(100vh - 24px));
       }
       @media (max-width: 760px) {
+        header {
+          gap: 4px;
+          padding-block: 8px;
+        }
+        header p {
+          font-size: 0.875rem;
+        }
         main {
           flex-direction: column;
+          gap: 10px;
         }
         .stage {
           flex: none;
@@ -229,11 +294,12 @@
           width: auto;
           overflow: visible;
         }
-        canvas,
-        body.embed canvas {
-          max-height: none;
+        .editor,
+        body.embed .editor {
           width: 100%;
-          height: auto;
+        }
+        .tabs button {
+          font-size: 0.8rem;
         }
       }
     </style>
@@ -245,44 +311,42 @@
     </header>
     <main>
       <div class="stage">
-        <canvas id="canvas" width="720" height="720" data-i18n-aria="canvasLabel" aria-label="棒人間のポーズを編集するキャンバス"></canvas>
+        <div class="editor">
+          <canvas id="canvas" width="720" height="720" data-i18n-aria="canvasLabel" aria-label="棒人間のポーズを編集するキャンバス"></canvas>
+          <button type="button" id="save" aria-label="pose1.png をダウンロード">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg>
+          </button>
+        </div>
       </div>
       <aside>
-        <section>
-          <h2 data-i18n="sectionLang">言語</h2>
-          <select id="lang" data-i18n-aria="langSelectLabel" aria-label="言語を選ぶ">
-            <option value="ja">日本語</option>
-            <option value="en">English</option>
-          </select>
-        </section>
         <section id="tabs-section">
           <h2 data-i18n="sectionPose">どのポーズ？</h2>
           <div class="tabs" id="tabs"></div>
         </section>
-        <section class="save-row">
-          <button type="button" class="primary" id="confirm" data-i18n="confirm" hidden>このポーズで決定</button>
-          <button type="button" class="primary" id="save">pose1.png で保存</button>
-          <button type="button" id="copy" data-i18n="copy">画像をコピー（貼り付け用）</button>
+        <section>
+          <div id="presets"></div>
+          <div class="tools">
+            <button type="button" id="undo" data-i18n-aria="undo" aria-label="一つ戻す">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2" /></svg>
+            </button>
+            <button type="button" id="mirror" data-i18n-aria="mirror" aria-label="左右反転する">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2m0 4v2m0 4v2m0 3v1M8 4 2 20h6zM16 4l6 16h-6z" /></svg>
+            </button>
+            <button type="button" id="reset" data-i18n-aria="reset" aria-label="最初のポーズに戻す">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7" /></svg>
+            </button>
+          </div>
+        </section>
+        <div>
+          <button type="button" class="primary" id="copy">画像をコピー</button>
           <p id="message" role="status" aria-live="polite"></p>
           <div id="copy-fallback" hidden>
             <p data-i18n="copyFallbackText">
-              下の画像を右クリック（スマホ・タブレットは長押し）して「画像をコピー」を選ぶか、保存ボタンで保存した画像を使ってください。
+              下の画像を右クリック（スマホ・タブレットは長押し）して「画像をコピー」を選ぶか、編集画面右上からダウンロードしてください。
             </p>
             <img id="copy-fallback-img" data-i18n-alt="copyFallbackAlt" alt="コピー用のポーズ画像" />
           </div>
-        </section>
-        <section>
-          <h2 data-i18n="sectionPresets">お手本</h2>
-          <div class="grid2" id="presets"></div>
-        </section>
-        <section>
-          <h2 data-i18n="sectionFix">直す</h2>
-          <div class="grid2">
-            <button type="button" id="undo" data-i18n="undo">一つ戻す</button>
-            <button type="button" id="mirror" data-i18n="mirror">左右反転</button>
-            <button type="button" id="reset" data-i18n="reset">最初から</button>
-          </div>
-        </section>
+        </div>
         <section>
           <h2 data-i18n="sectionHow">動かし方</h2>
           <ul class="legend">
@@ -342,9 +406,7 @@
       // 'ja': 日本語（漢字かな混じり） / 'en': English / 'ja-hira': ひらがな表示
       // Choice order: ?lang= query, then the last choice saved in this browser,
       // then the browser's language (Japanese -> 'ja', otherwise 'en').
-      // 'ja-hira' is used only when a link asks for it with ?lang=ja-hira: it is not
-      // a default, not in the select unless the link asked for it, and never saved.
-      // (A 'ja-hira' saved by an older version is shown as 'ja'.)
+      // Keep previous browser preferences. Hiragana is link-only.
       const LOCALES = ['ja', 'en'];
       const LINK_ONLY_LOCALES = ['ja-hira'];
       const LEGACY_SAVED = { 'ja-hira': 'ja' };
@@ -370,7 +432,7 @@
         }
         return browserLocale();
       }
-      let locale = resolveLocale();
+      const locale = resolveLocale();
 
       // Each value is a string, or a function that takes arguments.
       const I18N = {
@@ -378,22 +440,18 @@
           appTitle: 'ぼうにんげんポーズメーカー',
           intro: 'いろのついたまるをドラッグして、ポーズをつくりましょう。',
           canvasLabel: 'ぼうにんげんのポーズをへんしゅうするキャンバス',
-          sectionLang: 'ことば',
-          langSelectLabel: 'ことばをえらぶ',
           sectionPose: 'どのポーズ？',
           pose: (n) => 'ポーズ' + n,
-          confirm: 'このポーズでけってい',
-          save: (file) => file + ' でほぞん',
+          confirm: 'けっていしてがぞうをコピー',
+          save: (file) => file + ' をダウンロード',
           saved: (file) => '「' + file + '」をほぞんしました（ダウンロードフォルダ）。',
-          copy: 'がぞうをコピー（はりつけよう）',
+          copy: 'がぞうをコピー',
           copyFallbackText:
-            'したのがぞうをみぎクリック（スマホ・タブレットはながおし）して「がぞうをコピー」をえらぶか、ほぞんボタンでほぞんしたがぞうをつかってください。',
+            'したのがぞうをみぎクリック（スマホ・タブレットはながおし）して「がぞうをコピー」をえらぶか、へんしゅうがめんのみぎうえからダウンロードしてください。',
           copyFallbackAlt: 'コピーようのポーズがぞう',
-          sectionPresets: 'おてほん',
-          sectionFix: 'なおす',
           undo: 'ひとつもどす',
-          mirror: 'さゆうはんてん',
-          reset: 'はじめから',
+          mirror: 'さゆうをはんてんする',
+          reset: 'さいしょのポーズにもどす',
           sectionHow: 'うごかしかた',
           legendHip: 'こし：からだぜんたいをうごかす',
           legendHead: 'あたま・くび：じょうはんしんをかたむける',
@@ -401,14 +459,14 @@
           hand: 'て',
           knee: 'ひざ',
           foot: 'あし',
-          presetStand: 'きをつけ',
-          presetHandsUp: 'ばんざい',
-          presetArmsOut: 'りょうてよこ',
-          presetRun: 'はしる',
+          presetStand: '「きをつけ」のポーズにする',
+          presetHandsUp: '「ばんざい」のポーズにする',
+          presetArmsOut: '「りょうてよこ」のポーズにする',
+          presetRun: '「はしる」のポーズにする',
           undoNone: 'これいじょうもどせません。',
-          copied: 'コピーしました。はりつけたいところで Ctrl＋V をおしてください。',
-          copyFailed: 'この画面ではコピーできませんでした。',
-          confirmed: 'けっていしました。なおしたいときは、もういちどうごかして「けってい」をおしてください。',
+          copied: 'がぞうをコピーしました。',
+          copyFailed: 'がぞうをコピーできませんでした。',
+          confirmed: 'けっていしました。',
           confirmFailed: 'がぞうをつくれませんでした。もういちどおしてください。',
           warnEmbed: 'おやページとつうしんできません（parentOrigin をかくにんしてください）。',
           warnWs: 'ws のしていがただしくないため、ポーズはほぞんされません。',
@@ -417,22 +475,18 @@
           appTitle: '棒人間ポーズメーカー',
           intro: '色のついた丸をドラッグして、ポーズを作りましょう。',
           canvasLabel: '棒人間のポーズを編集するキャンバス',
-          sectionLang: '言語',
-          langSelectLabel: '言語を選ぶ',
           sectionPose: 'どのポーズ？',
           pose: (n) => 'ポーズ' + n,
-          confirm: 'このポーズで決定',
-          save: (file) => file + ' で保存',
+          confirm: '決定して画像をコピー',
+          save: (file) => file + ' をダウンロード',
           saved: (file) => '「' + file + '」を保存しました（ダウンロードフォルダ）。',
-          copy: '画像をコピー（貼り付け用）',
+          copy: '画像をコピー',
           copyFallbackText:
-            '下の画像を右クリック（スマホ・タブレットは長押し）して「画像をコピー」を選ぶか、保存ボタンで保存した画像を使ってください。',
+            '下の画像を右クリック（スマホ・タブレットは長押し）して「画像をコピー」を選ぶか、編集画面右上からダウンロードしてください。',
           copyFallbackAlt: 'コピー用のポーズ画像',
-          sectionPresets: 'お手本',
-          sectionFix: '直す',
           undo: '一つ戻す',
-          mirror: '左右反転',
-          reset: '最初から',
+          mirror: '左右反転する',
+          reset: '最初のポーズに戻す',
           sectionHow: '動かし方',
           legendHip: '腰：体全体を動かす',
           legendHead: '頭・首：上半身を傾ける',
@@ -440,14 +494,14 @@
           hand: '手',
           knee: '膝',
           foot: '足',
-          presetStand: '気をつけ',
-          presetHandsUp: '万歳',
-          presetArmsOut: '両手横',
-          presetRun: '走る',
+          presetStand: '「気をつけ」のポーズにする',
+          presetHandsUp: '「万歳」のポーズにする',
+          presetArmsOut: '「両手横」のポーズにする',
+          presetRun: '「走る」のポーズにする',
           undoNone: 'これ以上戻せません。',
-          copied: 'コピーしました。貼り付けたい所で Ctrl＋V を押してください。',
-          copyFailed: 'この画面ではコピーできませんでした。',
-          confirmed: '決定しました。直したいときは、もう一度動かして「決定」を押してください。',
+          copied: '画像をコピーしました。',
+          copyFailed: '画像をコピーできませんでした。',
+          confirmed: '決定しました。',
           confirmFailed: '画像を作れませんでした。もう一度押してください。',
           warnEmbed: '親ページと通信できません（parentOrigin を確認してください）。',
           warnWs: 'ws の指定が正しくないため、ポーズは保存されません。',
@@ -456,22 +510,18 @@
           appTitle: 'Stick Figure Pose Maker',
           intro: 'Drag the colored circles to make a pose.',
           canvasLabel: 'Canvas for editing the stick figure pose',
-          sectionLang: 'Language',
-          langSelectLabel: 'Choose language',
           sectionPose: 'Which pose?',
           pose: (n) => 'Pose ' + n,
-          confirm: 'Confirm this pose',
-          save: (file) => 'Save ' + file,
+          confirm: 'Confirm & copy image',
+          save: (file) => 'Download ' + file,
           saved: (file) => 'Saved "' + file + '" to your Downloads folder.',
-          copy: 'Copy image (for pasting)',
+          copy: 'Copy image',
           copyFallbackText:
-            'Right-click the image below (long-press on a phone or tablet) and choose "Copy image", or use the save button and use the saved image.',
+            'Right-click the image below (long-press on a phone or tablet) and choose "Copy image", or download it from the top right of the canvas.',
           copyFallbackAlt: 'Pose image to copy',
-          sectionPresets: 'Presets',
-          sectionFix: 'Edit',
           undo: 'Undo',
-          mirror: 'Flip left/right',
-          reset: 'Reset',
+          mirror: 'Flip horizontally',
+          reset: 'Reset pose',
           sectionHow: 'How to move',
           legendHip: 'Hip: move the whole body',
           legendHead: 'Head and neck: tilt the upper body',
@@ -479,14 +529,14 @@
           hand: 'Hand',
           knee: 'Knee',
           foot: 'Foot',
-          presetStand: 'Stand',
-          presetHandsUp: 'Hands up',
-          presetArmsOut: 'Arms out',
-          presetRun: 'Run',
+          presetStand: 'Switch to Stand',
+          presetHandsUp: 'Switch to Hands up',
+          presetArmsOut: 'Switch to Arms out',
+          presetRun: 'Switch to Run',
           undoNone: 'Nothing more to undo.',
-          copied: 'Copied. Press Ctrl+V where you want to paste.',
-          copyFailed: 'Copying is not available on this screen.',
-          confirmed: 'Confirmed. To change it, move the figure again and press "Confirm" once more.',
+          copied: 'Image copied.',
+          copyFailed: 'Could not copy the image.',
+          confirmed: 'Confirmed.',
           confirmFailed: 'Could not create the image. Please try again.',
           warnEmbed: 'Cannot communicate with the parent page (check parentOrigin).',
           warnWs: 'The ws value is invalid, so the pose will not be saved.',
@@ -668,9 +718,12 @@
       }
       const thumbCanvas = document.createElement('canvas');
       thumbCanvas.width = thumbCanvas.height = 120;
+      function thumbnail(p) {
+        drawFigure(thumbCanvas.getContext('2d'), p, thumbCanvas.width / SIZE);
+        return thumbCanvas.toDataURL();
+      }
       function updateThumb(i) {
-        drawFigure(thumbCanvas.getContext('2d'), state.poses[i], 120 / SIZE);
-        thumbs[i].img.src = thumbCanvas.toDataURL();
+        thumbs[i].img.src = thumbnail(state.poses[i]);
       }
 
       const fileName = () => 'pose' + (state.current + 1) + '.png';
@@ -686,7 +739,9 @@
       const copyFallback = document.getElementById('copy-fallback');
       const copyFallbackImg = document.getElementById('copy-fallback-img');
       let copyFallbackUrl = null;
+      let pendingCopy = null;
       function hideCopyFallback() {
+        pendingCopy = null;
         copyFallback.hidden = true;
         copyFallbackImg.removeAttribute('src');
         if (copyFallbackUrl) URL.revokeObjectURL(copyFallbackUrl);
@@ -695,7 +750,7 @@
 
       function refresh() {
         thumbs.forEach((tab, i) => tab.button.setAttribute('aria-pressed', String(i === state.current)));
-        saveBtn.textContent = t('save', fileName());
+        saveBtn.setAttribute('aria-label', t('save', fileName()));
         say('');
         hideCopyFallback();
         for (let i = 0; i < SLOTS; i++) updateThumb(i);
@@ -801,13 +856,16 @@
       }
 
       const presetsEl = document.getElementById('presets');
-      const presetButtons = [];
       for (const key of Object.keys(PRESETS)) {
         const b = document.createElement('button');
         b.type = 'button';
+        b.setAttribute('aria-label', t(PRESET_KEYS[key]));
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = thumbnail(PRESETS[key]);
+        b.append(img);
         b.addEventListener('click', () => setPose(clone(PRESETS[key])));
         presetsEl.append(b);
-        presetButtons.push({ button: b, key });
       }
 
       document.getElementById('reset').addEventListener('click', () => setPose(clone(PRESETS[DEFAULT_PRESET])));
@@ -852,36 +910,59 @@
         );
 
       saveBtn.addEventListener('click', async () => {
+        const name = fileName();
         const blob = await toBlob(exportCanvas());
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = fileName();
+        a.download = name;
         document.body.append(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        say(t('saved', fileName()));
+        say(t('saved', name));
       });
 
-      document.getElementById('copy').addEventListener('click', async () => {
-        hideCopyFallback();
-        let blob = null;
+      // Start the write during the click, while user activation is still available.
+      async function copyPng(png) {
         try {
-          blob = await toBlob(exportCanvas());
-          // Clipboard needs a secure context (HTTPS) and, inside an iframe, allow="clipboard-write".
-          if (!window.isSecureContext || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
-            throw new Error('clipboard unavailable');
-          }
-          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-          say(t('copied'));
-        } catch (e) {
-          say(t('copyFailed'));
-          if (blob) {
-            copyFallbackUrl = URL.createObjectURL(blob);
-            copyFallbackImg.src = copyFallbackUrl;
-            copyFallback.hidden = false;
-          }
+          const item = new ClipboardItem({ 'image/png': png });
+          await navigator.clipboard.write([item]);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      const copyBtn = document.getElementById('copy');
+      copyBtn.textContent = t(CAN_MESSAGE ? 'confirm' : 'copy');
+      copyBtn.addEventListener('click', async () => {
+        hideCopyFallback();
+        const slot = state.current + 1;
+        const image = toBlob(exportCanvas());
+        pendingCopy = image;
+        const copied = copyPng(image);
+        let png;
+        try {
+          png = await image;
+        } catch {
+          if (pendingCopy === image) say(t('confirmFailed'));
+          return;
+        }
+        // Confirmation must not depend on clipboard permissions.
+        post('confirm', pngPayload(slot, png));
+        const success = await copied;
+        // The user may have edited the pose while a permission prompt was open.
+        if (pendingCopy !== image) return;
+        pendingCopy = null;
+        const prefix = CAN_MESSAGE ? t('confirmed') + ' ' : '';
+        if (success) {
+          say(prefix + t('copied'));
+        } else {
+          say(prefix + t('copyFailed'));
+          copyFallbackUrl = URL.createObjectURL(png);
+          copyFallbackImg.src = copyFallbackUrl;
+          copyFallback.hidden = false;
         }
       });
 
@@ -892,11 +973,6 @@
         }
       });
 
-      // ---------- language switch ----------
-      const langSelect = document.getElementById('lang');
-      // The ひらがな choice appears only on pages opened with ?lang=ja-hira.
-      if (locale === 'ja-hira') langSelect.prepend(new Option('ひらがな', 'ja-hira'));
-      // Every piece of text is set from I18N here, so switching only needs this and refresh().
       function applyLocale() {
         document.documentElement.lang = locale === 'en' ? 'en' : 'ja';
         document.title = t('appTitle');
@@ -912,32 +988,12 @@
         thumbs.forEach((tab, i) => {
           tab.label.textContent = t('pose', i + 1);
         });
-        presetButtons.forEach(({ button, key }) => {
-          button.textContent = t(PRESET_KEYS[key]);
-        });
-        langSelect.value = locale;
       }
-      langSelect.addEventListener('change', () => {
-        const value = langSelect.value;
-        if (!LOCALES.includes(value) && !LINK_ONLY_LOCALES.includes(value)) return;
-        locale = value;
-        // A link-only language lasts for this page only.
-        if (LOCALES.includes(value)) {
-          try {
-            localStorage.setItem(LOCALE_KEY, value);
-          } catch (e) {
-            /* storage may be unavailable: the choice then lasts for this page only */
-          }
-        }
-        applyLocale();
-        refresh();
-      });
 
       // ---------- embed mode: postMessage contract v1 (see README) ----------
       const PROTOCOL = 'stick-figure-draw';
       const PROTOCOL_VERSION = 1;
       const CAPABILITIES = ['export', 'get-state', 'set-state', 'reset', 'confirm'];
-      const confirmBtn = document.getElementById('confirm');
 
       function post(type, payload, requestId) {
         if (!CAN_MESSAGE) return;
@@ -969,8 +1025,8 @@
       // Slots are 1-based in messages (slot 1 = ポーズ1 = pose1.png).
       const publicState = () => ({ current: state.current + 1, poses: state.poses.slice(0, SLOTS).map(clone) });
 
-      async function pngOf(index) {
-        return { slot: index + 1, png: await toBlob(exportCanvas(state.poses[index])), width: SIZE, height: SIZE };
+      function pngPayload(slot, png) {
+        return { slot, png, width: SIZE, height: SIZE };
       }
 
       function handleMessage(m, requestId) {
@@ -985,8 +1041,8 @@
             if (!Number.isInteger(slot) || slot < 1 || slot > SLOTS) {
               return fail('invalid-slot', 'slot must be an integer from 1 to ' + SLOTS);
             }
-            return pngOf(slot - 1).then(
-              (result) => post('exported', result, requestId),
+            return toBlob(exportCanvas(state.poses[slot - 1])).then(
+              (png) => post('exported', pngPayload(slot, png), requestId),
               () => fail('export-failed', 'could not encode PNG'),
             );
           }
@@ -1032,11 +1088,7 @@
         }
       }
 
-      if (EMBED) {
-        document.body.classList.add('embed');
-        confirmBtn.hidden = false;
-        saveBtn.classList.remove('primary');
-      }
+      if (EMBED) document.body.classList.add('embed');
       if (SLOTS === 1) document.getElementById('tabs-section').hidden = true;
 
       if (CAN_MESSAGE) {
@@ -1054,16 +1106,6 @@
           }
           handleMessage(m, requestId);
         });
-        confirmBtn.addEventListener('click', async () => {
-          try {
-            post('confirm', await pngOf(state.current));
-            say(t('confirmed'));
-          } catch (e) {
-            say(t('confirmFailed'));
-          }
-        });
-      } else if (EMBED) {
-        confirmBtn.disabled = true;
       }
 
       applyLocale();
