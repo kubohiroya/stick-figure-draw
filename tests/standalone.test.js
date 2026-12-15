@@ -30,9 +30,45 @@ test('layout: header, 4 pose tabs, no confirm button', async () => {
   const { page } = await open(context);
   assert.equal(await page.locator('h1').textContent(), '棒人間ポーズメーカー');
   assert.equal(await page.locator('#tabs button').count(), 4);
-  assert.equal(await page.locator('#confirm').isVisible(), false);
-  assert.equal(await page.locator('#save').textContent(), 'pose1.png で保存');
+  assert.equal(await page.locator('#confirm').count(), 0);
+  assert.equal(await page.locator('#copy').textContent(), '画像をコピー');
+  assert.deepEqual(await page.locator('h2').allTextContents(), ['どのポーズ？', '動かし方']);
+  assert.equal(await page.locator('.tools button svg, #save svg').count(), 4);
+  assert.equal(await page.locator('#save').getAttribute('aria-label'), 'pose1.png をダウンロード');
   assert.equal(await page.evaluate(() => document.body.classList.contains('embed')), false);
+  await context.close();
+});
+
+test('preset thumbnails match the applied poses and icon tooltips explain the controls', async () => {
+  const context = await env.browser.newContext({ viewport: { width: 390, height: 844 } });
+  const { page } = await open(context);
+  const canvas = await page.locator('#canvas').boundingBox();
+  const save = await page.locator('#save').boundingBox();
+  assert.ok(save.y >= canvas.y && save.y - canvas.y < 16);
+  const rightGap = canvas.x + canvas.width - save.x - save.width;
+  assert.ok(rightGap >= 0 && rightGap < 16);
+  const thumbs = new Set();
+  for (const name of ['気をつけ', '万歳', '両手横', '走る']) {
+    const label = '「' + name + '」のポーズにする';
+    const button = page.getByRole('button', { name: label });
+    await button.hover();
+    const tooltip = await button.evaluate((b) => {
+      const style = getComputedStyle(b, '::after');
+      return [style.visibility, style.content];
+    });
+    assert.deepEqual(tooltip, ['visible', JSON.stringify(label)]);
+    const src = await button.locator('img').getAttribute('src');
+    thumbs.add(src);
+    await button.click();
+    assert.equal(await page.locator('#tabs img').first().getAttribute('src'), src);
+  }
+  assert.equal(thumbs.size, 4);
+  await page.keyboard.press('Tab');
+  const undo = page.getByRole('button', { name: '一つ戻す' });
+  assert.equal(await undo.evaluate((b) => getComputedStyle(b, '::after').visibility), 'visible');
+  await page.getByRole('button', { name: '左右反転する' }).click();
+  await page.getByRole('button', { name: '最初のポーズに戻す' }).click();
+  assert.equal(await page.locator('#tabs img').first().getAttribute('src'), [...thumbs][0]);
   await context.close();
 });
 
@@ -60,8 +96,8 @@ test('drag, undo (button and Ctrl+Z), mirror, tabs, and persistence after reload
   assert.ok(Math.abs((await state(page)).poses[0].x - (720 - x)) < 1e-9);
 
   await page.locator('#tabs button').nth(2).click();
-  assert.equal(await page.locator('#save').textContent(), 'pose3.png で保存');
-  await page.locator('#presets button', { hasText: '万歳' }).click();
+  assert.equal(await page.locator('#save').getAttribute('aria-label'), 'pose3.png をダウンロード');
+  await page.getByRole('button', { name: '「万歳」のポーズにする' }).click();
   const saved = await state(page);
   assert.equal(saved.current, 2);
   assert.equal(saved.poses.length, 4);
@@ -70,7 +106,7 @@ test('drag, undo (button and Ctrl+Z), mirror, tabs, and persistence after reload
   await page.reload();
   assert.deepEqual(await state(page), saved);
   assert.equal(await page.locator('#tabs button').nth(2).getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('#save').textContent(), 'pose3.png で保存');
+  assert.equal(await page.locator('#save').getAttribute('aria-label'), 'pose3.png をダウンロード');
   await context.close();
 });
 

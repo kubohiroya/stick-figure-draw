@@ -30,6 +30,11 @@ const isReady = (m) => m.type === 'ready';
 
 test('ready, 1-pose embed layout, confirm delivers a 720x720 PNG without handles, re-edit', async () => {
   const context = await env.browser.newContext();
+  await context.addInitScript(() => {
+    navigator.clipboard.write = async ([item]) => {
+      window.copied = await item.getType('image/png');
+    };
+  });
   const { page, frame } = await openParent(context);
   const ready = await page.evaluate(() => waitFor((m) => m.type === 'ready'));
   assert.deepEqual(ready, {
@@ -40,17 +45,26 @@ test('ready, 1-pose embed layout, confirm delivers a 720x720 PNG without handles
   });
   assert.equal(await frame.locator('header').isVisible(), false);
   assert.equal(await frame.locator('#tabs-section').isVisible(), false);
-  assert.equal(await frame.locator('#confirm').isVisible(), true);
+  assert.equal(await frame.locator('#confirm').count(), 0);
   assert.equal(await frame.locator('#save').isVisible(), true);
-  assert.equal(await frame.locator('#copy').isVisible(), true);
+  assert.equal(await frame.locator('#copy').textContent(), '決定して画像をコピー');
 
   // Edit and confirm.
   await dragJoint(page, frame, 'handR', 60, -150);
-  await frame.locator('#confirm').click();
+  await frame.locator('#copy').click();
   const first = await page.evaluate(async () => {
     const m = await waitFor((x) => x.type === 'confirm');
     return { msg: { ...m, payload: { ...m.payload, png: undefined } }, stats: await analyzePng(m.payload.png) };
   });
+  await frame.locator('#message', { hasText: '画像をコピーしました' }).waitFor();
+  const copied = await frame.locator('#copy').evaluate(async () => {
+    return [...new Uint8Array(await window.copied.arrayBuffer())];
+  });
+  const sent = await page.evaluate(async () => {
+    const { png } = received.find((m) => m.type === 'confirm').payload;
+    return [...new Uint8Array(await png.arrayBuffer())];
+  });
+  assert.deepEqual(copied, sent);
   assert.equal(first.msg.requestId, undefined);
   assert.equal(first.msg.payload.slot, 1);
   assert.equal(first.msg.payload.width, 720);
@@ -74,7 +88,7 @@ test('ready, 1-pose embed layout, confirm delivers a 720x720 PNG without handles
 
   // Re-edit and confirm again: a new, different PNG arrives.
   await dragJoint(page, frame, 'footL', -80, -60);
-  await frame.locator('#confirm').click();
+  await frame.locator('#copy').click();
   const second = await page.evaluate(async () => {
     const all = () => received.filter((x) => x.type === 'confirm');
     await waitFor(() => all().length >= 2);
@@ -83,6 +97,42 @@ test('ready, 1-pose embed layout, confirm delivers a 720x720 PNG without handles
   assert.equal(second.width, 720);
   assert.equal(second.colored, 0);
   assert.notEqual(second.hash, first.stats.hash);
+  await context.close();
+});
+
+test('clipboard denial still confirms once and offers manual copying', async () => {
+  const context = await env.browser.newContext();
+  await context.addInitScript(() => {
+    navigator.clipboard.write = async () => {
+      throw new DOMException('denied', 'NotAllowedError');
+    };
+  });
+  const { page, frame } = await openParent(context);
+  await frame.locator('#copy').click();
+  await frame.locator('#copy-fallback').waitFor();
+  assert.match(await frame.locator('#message').textContent(), /決定しました。.*コピーできませんでした/);
+  const confirmations = await page.evaluate(async () => {
+    await waitFor((m) => m.type === 'confirm');
+    return received.filter((m) => m.type === 'confirm').map((m) => m.payload.png.type);
+  });
+  assert.deepEqual(confirmations, ['image/png']);
+  await context.close();
+});
+
+test('confirmation does not wait for clipboard permission or show a stale image after editing', async () => {
+  const context = await env.browser.newContext();
+  await context.addInitScript(() => {
+    navigator.clipboard.write = () => new Promise((_, reject) => {
+      window.denyCopy = () => reject(new DOMException('denied', 'NotAllowedError'));
+    });
+  });
+  const { page, frame } = await openParent(context);
+  await frame.locator('#copy').click();
+  await page.evaluate(() => waitFor((m) => m.type === 'confirm'));
+  await frame.getByRole('button', { name: '「万歳」のポーズにする' }).click();
+  await frame.locator('#copy').evaluate(() => window.denyCopy());
+  assert.equal(await frame.locator('#copy-fallback').isVisible(), false);
+  assert.equal(await frame.locator('#message').textContent(), '');
   await context.close();
 });
 
@@ -205,7 +255,7 @@ test('parentOrigin "*" or garbage disables messaging', async () => {
     const { page, frame } = await openParent(context, env.parent, src);
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => received.length), 0);
-    assert.equal(await frame.locator('#confirm').isDisabled(), true);
+    assert.equal(await frame.locator('#copy').textContent(), '画像をコピー');
     assert.match(await frame.locator('#message').textContent(), /parentOrigin/);
     await page.close();
   }
