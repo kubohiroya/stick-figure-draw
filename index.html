@@ -204,6 +204,10 @@
         right: 0;
         left: auto;
       }
+      #save::after {
+        max-width: min(75vw, 30ch);
+        overflow-wrap: anywhere;
+      }
       .tools button::after {
         top: auto;
         bottom: calc(100% + 6px);
@@ -245,6 +249,7 @@
       #message {
         font-size: 0.95rem;
         margin: 0;
+        overflow-wrap: anywhere;
       }
       #message:not(:empty) {
         margin-top: 6px;
@@ -368,6 +373,15 @@
       // ---------- query parameters (no query = standalone app, unchanged) ----------
       const params = new URLSearchParams(location.search);
       const EMBED = params.get('embed') === '1';
+      function downloadName(raw) {
+        const name = raw?.trim();
+        // Accept a single portable filename, never a path.
+        if (!name || /^[.]|[.]$|[<>:"/\\|?*\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(name)) return null;
+        if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name)) return null;
+        const png = /\.png$/i.test(name) ? name : name + '.png';
+        return new TextEncoder().encode(png).length <= 255 ? png : null;
+      }
+      const DOWNLOAD_NAME = downloadName(params.get('filename'));
       const SLOTS = (() => {
         const raw = params.get('slots');
         if (!/^[1-4]$/.test(raw || '')) return POSE_COUNT;
@@ -726,7 +740,7 @@
         thumbs[i].img.src = thumbnail(state.poses[i]);
       }
 
-      const fileName = () => 'pose' + (state.current + 1) + '.png';
+      const fileName = () => DOWNLOAD_NAME ?? 'pose' + (state.current + 1) + '.png';
       const saveBtn = document.getElementById('save');
       const message = document.getElementById('message');
       // Setup warnings stay visible: an empty say() shows them again instead of clearing them.

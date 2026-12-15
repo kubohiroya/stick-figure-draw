@@ -312,6 +312,16 @@ test('invalid ws is reported and never persisted', async () => {
   await context.close();
 });
 
+test('embedded download uses filename without duplicating the PNG extension', async () => {
+  const context = await env.browser.newContext({ acceptDownloads: true });
+  const name = '手児奈 & 太郎.png';
+  const { page, frame } = await openParent(context, env.parent, childUrl('&filename=' + encodeURIComponent(name)));
+  const [download] = await Promise.all([page.waitForEvent('download'), frame.locator('#save').click()]);
+  assert.equal(download.suggestedFilename(), name);
+  assert.ok((await frame.locator('#message').textContent()).includes(name));
+  await context.close();
+});
+
 test('slots=2 shows two pose tabs and exports each slot', async () => {
   const context = await env.browser.newContext();
   const src = childUrl().replace('slots=1', 'slots=2');
